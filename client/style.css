@@ -167,3 +167,6 @@ header { flex-wrap:wrap }
   .tools .theme { font-size:19px }
   header { gap:4px }
 }
+button.google,[data-theme=dark] button.google { display:flex; align-items:center; justify-content:center; gap:12px; background:white; color:#1f1f1f; border:1px solid #747775; border-radius:24px; margin-top:20px; font-weight:600 }
+.auth-divider { display:flex; align-items:center; gap:12px; margin:18px 0; font-size:13px }
+.auth-divider::before,.auth-divider::after { content:""; height:1px; background:currentColor; opacity:.25; flex:1 }

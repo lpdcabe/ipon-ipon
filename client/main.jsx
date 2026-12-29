@@ -9,6 +9,7 @@ import {Countdown,Extra,ExtrasList,Insights,Management,Reset,Theme,total as sumM
 import './style.css'
 document.documentElement.dataset.theme=localStorage.getItem('ipon-theme')||'light'
 const recoveryLink=new URLSearchParams(location.hash.slice(1)).get('type')==='recovery'
+const authFailed=[location.hash,location.search].some(part=>new URLSearchParams(part.slice(1)).has('error'))
 
 const peso=n=>'₱'+n.toLocaleString('en-US')
 const date=t=>new Date(t).toLocaleDateString('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium'})
@@ -21,9 +22,35 @@ const auth=config.users?null:createClient(config.url,config.key).auth
 function Login(){
   const [forgot,recover]=useState(false)
   const [login,toggle]=useState(true)
-  const [message,set]=useState('')
+  const [message,set]=useState(authFailed?'Sign-in was cancelled or failed. Please try again.':'')
+  const [busy,wait]=useState(false)
+  async function google(){
+    if(busy)return
+    wait(true)
+    set('Checking Google sign-in…')
+    try{
+      const response=await fetch(config.url+'/auth/v1/settings',{
+        headers:{apikey:config.key},cache:'no-store',signal:AbortSignal.timeout(10000)
+      })
+      if(!response.ok)throw new Error()
+      if(!(await response.json()).external?.google){
+        set('Google sign-in is awaiting admin setup. You can still sign in with your password.')
+        return
+      }
+      const {error}=await auth.signInWithOAuth({
+        provider:'google',
+        options:{redirectTo:location.origin+'/',queryParams:{prompt:'select_account'}}
+      })
+      if(error)throw error
+      set('Opening Google…')
+    }catch{
+      set('Unable to open Google sign-in. Please try again.')
+    }finally{wait(false)}
+  }
   async function submit(e){
     e.preventDefault()
+    if(busy)return
+    wait(true)
     const {email,password,name}=Object.fromEntries(new FormData(e.currentTarget))
     set('Please wait…')
     try{
@@ -35,18 +62,30 @@ function Login(){
       const {error}=login?await auth.signInWithPassword({email,password}):
         await auth.signUp({email,password,options:{data:{name},emailRedirectTo:location.origin}})
       set(error?.message||'Check your email to confirm your account.')
-    }catch(e){set(e.message)}
+    }catch(e){set(e.message)}finally{wait(false)}
   }
   return <section className="welcome"><article className="hero"><small>✦ THE SUNDAY RAFFLE</small>
     <h1>Draw weekly.<br/>Save together.</h1><Machine/><p>52 tickets · ₱20 to ₱1,040 · ₱27,560 goal</p></article>
     <article><h2>{forgot?'Reset password':login?'Welcome back':'Start saving'}</h2>
-    <p>Use the email approved by your IPON admin. Confirm your email after registration.</p>
+    <p>Use the email approved by your IPON admin.</p>
+    {!forgot&&<>
+      <button type="button" className="google" disabled={busy} onClick={google}>
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24">
+          <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.76h3.57c2.09-1.92 3.27-4.75 3.27-8.09Z"/>
+          <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.76c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84A11 11 0 0 0 12 23Z"/>
+          <path fill="#FBBC05" d="M5.84 14.11a6.6 6.6 0 0 1 0-4.22V7.05H2.18a11 11 0 0 0 0 9.9Z"/>
+          <path fill="#EA4335" d="M12 5.36c1.62 0 3.06.56 4.2 1.64l3.15-3.15A10.56 10.56 0 0 0 12 1a11 11 0 0 0-9.82 6.05l3.66 2.84C6.71 7.29 9.14 5.36 12 5.36Z"/>
+        </svg>Continue with Google
+      </button>
+      <div className="auth-divider">or use email</div>
+    </>}
+    <p role="status">{message}</p>
     <form onSubmit={submit}>
       {!login&&<label>Display name<input name="name" required maxLength={30}/></label>}
       <label>Email<input name="email" type="email" required/></label>
       {!forgot&&<label>Password<input name="password" type="password" required minLength={8}/></label>}
-      <button>{forgot?'Send reset link':login?'Sign in':'Create account →'}</button>
-    </form><p role="status">{message}</p>
+      <button disabled={busy}>{forgot?'Send reset link':login?'Sign in':'Create account →'}</button>
+    </form>
     {login&&<button className="plain" onClick={()=>{recover(!forgot);set('')}}>{forgot?'Back to sign in':'Forgot password?'}</button>}
     {!forgot&&<button className="plain" onClick={()=>{toggle(!login);set('')}}>{login?'Create an account':'Already registered? Sign in'}</button>}</article>
   </section>
