@@ -9,12 +9,13 @@ if(!demo && (!url || !key || key.startsWith('sb_secret_') || !key.startsWith('sb
   throw Error('Set SUPABASE_URL and a Supabase publishable key in .env. See README.md.')
 let local
 if(demo){
-  local=await (await import('../local.js')).localDatabase()
+  local=await (await import('../local.js')).localDatabase(true)
   const [a,b]=local.users
   const {g}=await local.call(a.id,'create','Sunday Savers')
   await local.call(b.id,'join',g.code)
   await local.db.exec("update ipon.groups set starts=date_trunc('week', (now() at time zone 'Asia/Manila') + interval '1 day')::date-22")
 }
+app.use('/api/submit',express.json({limit:'1250kb'}))
 app.use('/api/payment',express.json({limit:'360kb'}))
 app.use(express.json({limit:'4kb'}))
 app.use('/api',(_,res,next)=>{res.set('Cache-Control','no-store');next()})
@@ -25,8 +26,8 @@ app.post('/api/:op',async(req,res)=>{
   const {op}=req.params
   const {entry=null,ticket=null}=req.body||{}
   const action=req.body?.action
-  if(op==='payment'?!['read','publish','clear'].includes(action):!['state','create','join','draw','save','allow','remove','extra','correct','departure','pause','restore','discord',
-    'reroll','offer','accept','decline','cancel','schedule','free'].includes(op) ||
+  if(op==='payment'?!['read','publish','clear'].includes(action):!['state','create','join','draw','allow','remove','correct','departure','pause','restore','discord',
+    'reroll','offer','accept','decline','cancel','schedule','free','submit','approve','reject','receipt'].includes(op) ||
     (entry!==null && typeof entry!=='string') ||
     (ticket!==null && !Number.isInteger(ticket))) return res.sendStatus(400)
   if(op==='payment'&&entry!==null&&typeof entry!=='string')return res.sendStatus(400)
@@ -44,7 +45,7 @@ app.post('/api/:op',async(req,res)=>{
     })
     const {data,error,status}=op==='payment'?await client.rpc('ipon_payment',{op:action,entry}):await client.rpc('ipon_action',{op,entry,ticket})
     if(error) return res.status(status||500).json({error:error.code==='P0001'?error.message:'Check your session and database setup.'})
-    if(op!=='state'&&op!=='payment'){
+    if(op!=='state'&&op!=='payment'&&op!=='receipt'){
       try{await notifyMembers(data,url,key)}
       catch{console.warn('Refresh signal unavailable. Clients will sync on their next check.')}
     }

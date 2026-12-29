@@ -1,11 +1,11 @@
 import React,{useEffect,useState} from 'react'
 
-async function prepare(file){
+export async function prepare(file,receipt=false){
   if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>10485760)
     throw Error('Choose a PNG, JPEG or WebP up to 10 MB.')
   const bitmap=await createImageBitmap(file)
   const canvas=document.createElement('canvas')
-  const scale=Math.min(1,1200/Math.max(bitmap.width,bitmap.height))
+  const scale=Math.min(1,(receipt?2000:1200)/Math.max(bitmap.width,bitmap.height))
   canvas.width=Math.round(bitmap.width*scale)
   canvas.height=Math.round(bitmap.height*scale)
   const ctx=canvas.getContext('2d')
@@ -15,9 +15,9 @@ async function prepare(file){
   bitmap.close()
   for(const quality of [.96,.86,.75]){
     const image=canvas.toDataURL('image/jpeg',quality)
-    if(image.startsWith('data:image/jpeg;')&&image.length<=350000)return image
+    if(image.startsWith('data:image/jpeg;')&&image.length<=(receipt?1200000:350000))return image
   }
-  throw Error('Crop the image around the QR code and try again.')
+  throw Error('Crop the image and try again.')
 }
 
 export default function Payment({client,id,admin,due}){

@@ -103,8 +103,8 @@ export function Raffle({draw,close,save}){
     {draw.amount?<><Celebration/><div className="prize">{draw.amount/20}</div>
       <h1>₱{draw.amount.toLocaleString('en-US')}</h1>
       {draw.preview?<><p>Sample only. No tickets used or notifications sent.</p><button onClick={close}>Close preview</button></>:
-      <><p>Set this amount aside in your own savings.</p>
-      <button onClick={save}>Mark as saved</button><button className="plain" onClick={close}>Save later</button></>}
+      <><p>Submit your transfer receipt in Pay Here.</p>
+      <button onClick={save}>Pay ticket</button><button className="plain" onClick={close}>Pay later</button></>}
     </>:<><Mixing/><h2 role="status">Mixing tickets…</h2></>}
   </dialog>
 }

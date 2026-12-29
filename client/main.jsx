@@ -1,4 +1,4 @@
-import Payment from './Payment.jsx'
+import {Receipts,pending as reviewing} from './Receipts.jsx'
 import Settings,{drawTime,timing} from './Settings.jsx'
 import {TicketActions,Changes} from './TicketActions.jsx'
 import React,{useState,useEffect,useRef} from 'react'
@@ -10,7 +10,7 @@ import {Install} from './Install.jsx'
 import Turnstile from './Turnstile.jsx'
 import {useLiveUpdates} from './useLiveUpdates.js'
 import {schedule} from './calendar.js'
-import {Countdown,Extra,ExtrasList,Insights,Management,Reset,Theme,total as sumMoney} from './Features.jsx'
+import {Countdown,ExtrasList,Insights,Management,Reset,Theme,total as sumMoney} from './Features.jsx'
 import './style.css'
 document.documentElement.dataset.theme=localStorage.getItem('ipon-theme')||'light'
 const recoveryLink=new URLSearchParams(location.hash.slice(1)).get('type')==='recovery'
@@ -121,11 +121,12 @@ function Progress({total,max=27560}){
 function History({draws,save,game}){
   return draws.length?[...draws].reverse().map(d=><div key={d.week} className="weekly-ticket"><div className="row">
     <div>Week {d.week} · {peso(d.amount)}<p>{d.saved?'Saved '+date(d.saved):'Drawn '+date(d.drawn)}</p></div>
-    {d.saved?'✓ Saved':<button disabled={Boolean(game.busy)} onClick={()=>save(d)}>Mark as saved</button>}
+    {d.saved?'✓ Saved':reviewing(game.state,game.state.u.id,d.week)?'Under review':<button disabled={Boolean(game.busy)} onClick={()=>save(d)}>Pay ticket</button>}
   </div><TicketActions draw={d} game={game}/></div>):<p>No draws yet.</p>
 }
 const tabs=['Home','Tickets','Calendar','History','Group','Pay Here']
-function Dashboard({state,run,busy}){
+function Dashboard({state,run,busy,result,close}){
+  const [selection,select]=useState(null)
   const {u,g,members,week}=state
   const tabKey='ipon:tab:'+u.id+':'+g.code
   const [page,setPage]=useState(()=>{
@@ -149,16 +150,19 @@ function Dashboard({state,run,busy}){
   const due=ds.filter(d=>!d.saved),left=Math.max(0,(state.available??week)-ds.length),total=saved(ds)
   const invite=<p>Invite code <strong>{g.code}</strong></p>
   const game={state,run,ds,busy:Boolean(busy)}
-  const save=d=>run('save',{ticket:d.week,entry:String(d.amount)})
+  const save=d=>{select(d);show('Pay Here')}
   const next=g.opens?.[ds.length+(g.advance&&week>0? -1:0)]??Date.parse(g.starts+'T00:00:00+08:00')+week*604800000
   return <>
     <Countdown g={g}/>
+    {state.adminEmails&&page!=='Pay Here'&&state.payments?.some(p=>p.status==='pending')&&
+      <button className="plain" onClick={()=>save(null)}>Review pending payments ({state.payments.filter(p=>p.status==='pending').length})</button>}
+    {result&&<Raffle draw={result} close={close} save={()=>{close();save(result)}}/>}
     <div className="dashboard-head">
       <div><small>{g.starts?'WEEK '+week+' / 52':'WAITING FOR MEMBERS'} · {u.name}</small>
         <h2>{g.title}</h2></div>
-      <nav aria-label="Challenge">{tabs.map(t=><button key={t} aria-current={page===t?'page':undefined} className={page===t?'':'plain'} onClick={()=>show(t)}>{t}</button>)}</nav>
+      <nav aria-label="Challenge">{tabs.map(t=><button key={t} aria-current={page===t?'page':undefined} className={page===t?'':'plain'} onClick={()=>{select(null);show(t)}}>{t}</button>)}</nav>
     </div>
-    {page==='Pay Here'&&<Payment key={g.code} client={client} id={u.id} admin={!!state.adminEmails} due={peso(due.reduce((n,d)=>n+d.amount,0))}/>}
+    {page==='Pay Here'&&<Receipts client={client} state={state} run={run} busy={busy} initial={selection}/>}
     {page==='Home'&&<section className="dashboard">
       <article className="hero"><Machine/>
         <h2>{g.raffle_paused?'Raffle paused':left?left+' draw'+(left===1?'':'s')+' ready':!g.starts?'Invite a friend':ds.length===52?'All tickets drawn':'Next draw · '+drawTime(next,g.raffle_zone)}</h2>
@@ -176,8 +180,8 @@ function Dashboard({state,run,busy}){
           </div>
         </div>
         {groupExtras>0&&<p>Extra deposits included: You {peso(sumMoney(extras))} / Group {peso(groupExtras)}</p>}
-        <strong>{total===27560?'Challenge complete!':(52-ds.length)+' tickets left'}</strong><p>🔥 {current} week streak · Best {best}</p>{state.features&&<Extra run={run} busy={busy}/>}</article>
-        <article><h3>To save · {peso(sum(due))}</h3>{state.rerollsLeft!=null&&<p>{state.rerollsLeft} of 2 rerolls left. Resets on the first of each month in Manila. Swaps are free.</p>}{due.length?<History game={game} draws={due} save={save}/>:<p>No outstanding amounts.</p>}</article></div>
+        <strong>{total===27560?'Challenge complete!':(52-ds.length)+' tickets left'}</strong><p>🔥 {current} week streak · Best {best}</p>{state.features&&<button className="plain" onClick={()=>save(null)}>Add extra deposit</button>}</article>
+        <article><h3>To save · {peso(sum(due.filter(d=>!reviewing(state,u.id,d.week))))}</h3>{state.rerollsLeft!=null&&<p>{state.rerollsLeft} of 2 rerolls left. Resets on the first of each month in Manila. Swaps are free.</p>}{due.length?<History game={game} draws={due} save={save}/>:<p>No outstanding amounts.</p>}</article></div>
     </section>}
     {page==='Home'&&<Insights draws={ds} extras={extras} best={best}/>}
     {page==='Calendar'&&<article><h2>Savings calendar</h2>
@@ -205,10 +209,10 @@ function Dashboard({state,run,busy}){
         {m.draws.map(d=>{
           const free=state.freeDraws?.find(r=>r.member_id===m.id&&r.week===d.week)
           return <div className="row" key={d.week}>
-            <div>Week {d.week} · {peso(d.amount)} · {d.saved?'Saved':'Pending'}
+            <div>Week {d.week} · {peso(d.amount)} · {d.saved?'Saved':reviewing(state,m.id,d.week)?'Under review':'Unpaid'}
               {free&&<p>Free reroll · {peso(free.previous)} → {peso(free.replacement)}</p>}
             </div>
-            {state.adminEmails&&state.freeDraws&&!free&&!d.saved&&m.draws.length<52&&
+            {state.adminEmails&&state.freeDraws&&!free&&!reviewing(state,m.id,d.week)&&!d.saved&&m.draws.length<52&&
               <button disabled={!!busy} onClick={()=>{
                 if(confirm('Replace '+m.name+'’s week '+d.week+' ticket of '+peso(d.amount)+' now? This one-time free reroll posts to Discord and leaves their monthly allowance unchanged.'))
                   run('free',{ticket:d.week,entry:JSON.stringify({uid:m.id,amount:d.amount})})
@@ -280,6 +284,7 @@ function Account({id}){
         }
         throw Error(data?.error||'Could not refresh IPON.')
       }
+      if(op==='receipt')return data
       if(!data?.u)throw Error('Invalid account response.')
       if(!client&&op!=='state'&&'BroadcastChannel' in window){
         const channel=new BroadcastChannel('ipon-demo')
@@ -311,8 +316,8 @@ function Account({id}){
     {error&&<p role="alert">{error} <button className="copy" onClick={()=>run()}>Refresh</button></p>}
     {state?.adminEmails&&<Admin emails={state.adminEmails} run={run} busy={busy}/>}
     {state?.directory&&<Management state={state} run={run} busy={busy}/>}
-    {!state?busy&&'Loading…':state.g?<Dashboard key={state.g.code} state={state} run={run} busy={busy}/>:<Groups run={run}/>}
-    {result&&<Raffle draw={result} close={close} save={()=>{close();run('save',{ticket:result.week,entry:String(result.amount)})}}/>}
+    {!state?busy&&'Loading…':state.g?<Dashboard result={result} close={close} key={state.g.code} state={state} run={run} busy={busy}/>:<Groups run={run}/>}
+
   </>
 }
 function App(){

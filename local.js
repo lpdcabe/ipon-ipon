@@ -1,7 +1,7 @@
 import { PGlite } from '@electric-sql/pglite'
 import { readFile } from 'node:fs/promises'
 
-export async function localDatabase(){
+export async function localDatabase(receipts=false){
   const db = new PGlite()
   await db.exec(`
     create role anon;
@@ -24,6 +24,7 @@ export async function localDatabase(){
   await db.exec(await readFile(new URL('./supabase/migrations/202612300009_free_notifications.sql',import.meta.url),'utf8'))
   await db.exec(await readFile(new URL('./supabase/migrations/202612300010_payment.sql',import.meta.url),'utf8'))
   await db.exec("insert into ipon.access_list(email) values ('sam@example.org'),('jo@example.org')")
+  if(receipts)await db.exec(await readFile(new URL('./supabase/migrations/202612300011_receipts.sql',import.meta.url),'utf8'))
   const users=(await db.query("select id,raw_user_meta_data->>'name' as name from auth.users order by email like '%@gmail.com' desc,name desc")).rows
   const call=(id,op,entry=null,ticket=null)=>db.transaction(async tx=>{
     await tx.query("select set_config('ipon.user_id',$1,true)",[id])

@@ -225,3 +225,16 @@ nav[aria-label="Challenge"] { grid-template-columns:repeat(6,minmax(0,1fr)); fle
 .qr-edit input { font-size:14px; max-width:100%; padding:10px }
 @media(max-width:900px){ .dashboard-head { display:block } nav[aria-label="Challenge"] { margin-top:14px; width:100% } }
 @media(max-width:560px){ nav[aria-label="Challenge"] { grid-template-columns:repeat(3,minmax(0,1fr)) } }
+
+.pay-flow { align-items:start; margin-block:var(--gap) }
+.pay-flow .payment { margin:0; width:100%; max-width:none }
+.pay-flow .pick { display:flex; align-items:center; gap:12px; margin:4px 0; cursor:pointer }
+.pay-flow .pick input { width:20px; margin:0; accent-color:#8556ed }
+.pay-flow form img,.proof img { display:block; width:min(100%,520px); margin:12px auto; border-radius:12px }
+.ledger a { color:inherit }
+.proof { padding:18px 0; border-top:1px solid #8886 }
+.proof span { border-radius:24px; padding:5px 12px; font-size:13px; text-transform:capitalize; color:#231e40; background:#ffda5e }
+.proof [data-result=approved] { background:#9beccc }
+.proof [data-result=rejected] { background:#ffafa7 }
+.ledger .row { flex-wrap:wrap; gap:4px }
+.pay-flow input[type=file] { font-size:14px; padding:10px }

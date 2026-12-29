@@ -1,8 +1,9 @@
+import {pending} from './Receipts.jsx'
 ﻿import React from 'react'
 const peso=n=>'₱'+n.toLocaleString('en-US')
 export function TicketActions({draw,game}){
   const {state,run,busy,ds}=game
-  if(state.rerollsLeft==null||draw.saved)return null
+  if(state.rerollsLeft==null||draw.saved||pending(state,state.u.id,draw.week))return null
   const {u,members,swaps,rerollsLeft}=state
   const myLimit=members.find(m=>m.id===u.id).firstFiveLimit
   const {week,amount}=draw
