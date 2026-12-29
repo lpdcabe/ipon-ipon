@@ -53,10 +53,10 @@ export function Receipts({state,run,busy,client,initial,reviewId}){
   }
   async function submit(e){
     e.preventDefault()
-    if(!confirm('Submit proof of '+money(total)+'? Selected tickets will be locked during review.'))return
+    if(!confirm('Submit proof of '+money(total)+' and share this screenshot with everyone in #payment-receipts on Discord?'))return
     load(true)
     say('Submitting receipt…')
-    const ok=await run('submit',{entry:JSON.stringify({items,image})})
+    const ok=await run('submit',{entry:JSON.stringify({items,image,shareReceipt:true})})
     load(false)
     if(!ok||ok.failure){say(ok?.failure||'IPON is busy. Please try again in a moment.');return}
     setImage('');choose([])
@@ -87,8 +87,8 @@ export function Receipts({state,run,busy,client,initial,reviewId}){
             Week {d.week} · {money(d.amount)} · {d.set_aside?'Saved · Ready to pay':'Drawn'}
           </label>)}
           <h3 aria-live="polite">Transfer total · {money(total)}</h3>
+          <p><strong>Everyone in #payment-receipts on Discord can see your screenshot.</strong> Hide account numbers, phone numbers, references and balances before uploading. Keep the amount and date visible.</p>
           <label>Receipt screenshot<input disabled={disabled} type="file" accept="image/jpeg,image/png,image/webp" onChange={upload}/></label>
-          <p>Keep the amount and date visible. Hide unrelated balances and personal details. Only the admin can open your uploaded receipt.</p>
           {image&&<img src={image} alt="Receipt preview"/>}
           <button disabled={disabled||!image||!(total>0)}>Submit for approval</button>
           <p role="status">{message}</p>

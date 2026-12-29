@@ -60,8 +60,8 @@ app.post('/api/:op',async(req,res)=>{
     const {data,error,status}=op==='payment'?await client.rpc('ipon_payment',{op:action,entry}):await client.rpc('ipon_action',{op,entry,ticket})
     if(error) return res.status(status||500).json({error:error.code==='P0001'?error.message:
       op==='submit'?'Receipt upload failed. Check payment history before retrying. ('+(error.code||status)+')':'Check your session and database setup.'})
-    if(op==='submit'){
-      try{await alertReceipt(data,entry)}
+    if(['submit','approve','reject'].includes(op)){
+      try{await alertReceipt(data,entry,process.env,op)}
       catch{console.warn('Receipt saved but Discord notification failed.')}
     }
     if(op!=='state'&&op!=='payment'&&op!=='receipt'){
