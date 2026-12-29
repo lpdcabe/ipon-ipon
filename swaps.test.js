@@ -179,6 +179,40 @@ test('Free redraws, regular rerolls, accepted swaps and one-time Discord catch-u
   assert.equal((await badges()).filter(p=>p.embeds[0].description.includes('Four-week streak')).length,1)
   await installBadges()
   assert.equal((await badges()).length,2)
+  await db.exec(`insert into vault.decrypted_secrets values ('ipon_discord_swaps','https://discord.com/api/webhooks/123/swaps');
+    create role service_role;
+    create or replace function auth.uid() returns uuid language sql as $$
+      select coalesce(nullif(current_setting('request.jwt.claim.sub',true),''),current_setting('ipon.user_id',true))::uuid
+    $$;`)
+  for(const name of ['19_community','20_discord_commands','19_community','20_discord_commands'])await migrate(name)
+  assert.equal((await call(a,'state')).badges.length,10)
+  const cmd=async(name,actor='111111111111111111',id=name,week=5)=>(
+    await db.query("select public.ipon_command($1,$2,$3,$4,'222222222222222222') data",[actor,id,name,week])).rows[0].data.reply
+  await assert.rejects(cmd('balance','333333333333333333'),/link/)
+  for(const name of ['group','unpaid','balance','leaderboard','pay','countdown'])assert.ok(await cmd(name))
+  await db.exec("update ipon.groups set starts=current_date-29, opens=null")
+  assert.match(await cmd('draw'),/Week 5/)
+  await assert.rejects(cmd('draw'),/Already processed/)
+  const [{n:x},{n:y}]=(await db.query("select n from generate_series(20,300,20) n where n not in (select amount from ipon.draws) limit 2")).rows
+  await db.query("update ipon.draws set amount=$2 where uid=$1 and week=5",[a,x])
+  await db.query("insert into ipon.draws(uid,week,amount) values($1,5,$2)",[b,y])
+  await cmd('swap')
+  const deal=(await call(b,'state')).swaps.find(s=>s.status==='pending')
+  await call(b,'accept',JSON.stringify(deal),5)
+  assert.equal((await db.query("select * from net.messages where destination like '%/swaps'")).rows.length,2)
+  assert.ok((await call(b,'state')).badges.some(([label,won])=>won&&label.includes('Team Player')))
+  await db.exec('select ipon.sunday_report(); select ipon.sunday_report()')
+  const reports=(await db.query("select payload->'embeds'->0 as card from net.messages where payload->'embeds'->0->>'title' like '%Savings Report'")).rows
+  assert.equal(reports.length,1)
+  assert.ok(reports[0].card.description.includes('**Outstanding** ₱'+(x+y)))
+  assert.match(await cmd('reroll'),/rerolls left/)
+  await db.query(`insert into ipon.draws(uid,week,amount,drawn,saved)
+    select $1,5+row_number() over(order by n),n,now(),now()+interval '10 minutes'
+    from generate_series(20,1040,20) n where not exists(select from ipon.draws where uid=$1 and amount=n)`,[a])
+  await db.query("update ipon.draws set saved=now() where uid=$1 and saved is null",[a])
+  const complete=(await call(a,'state')).badges
+  assert.deepEqual(complete.filter(([,earned])=>!earned),[])
+  assert.ok((await badges()).some(p=>p.embeds[0].description.includes('IPON Champion')))
 })
 
 test('Payment QR is scoped to the group and only admins can publish or remove it',async t=>{
@@ -308,4 +342,18 @@ test('Vietnam auto-approval credits new ticket receipts once and preserves pendi
   assert.equal(admin.payments.find(p=>p.id===pending.payments[0].id).status,'pending')
   assert.ok(admin.payments.some(p=>p.payer===a&&p.automatic))
   assert.equal((await submit(c,[1],5)).payments[0].status,'pending')
+})
+
+test('Discord accepts only fresh signed requests and declares nine commands',async()=>{
+  const {commands,verified}=await import('./discord.js')
+  const {generateKeyPairSync,sign}=await import('node:crypto')
+  const {privateKey,publicKey}=generateKeyPairSync('ed25519')
+  const key=publicKey.export({type:'spki',format:'der'}).subarray(-32).toString('hex')
+  const time=String(Math.floor(Date.now()/1000))
+  const raw=Buffer.from('{"type":1}')
+  const signature=sign(null,Buffer.concat([Buffer.from(time),raw]),privateKey).toString('hex')
+  assert.ok(verified(raw,time,signature,key))
+  assert.ok(!verified(Buffer.from('{}'),time,signature,key))
+  assert.ok(!verified(raw,'1000000000',signature,key))
+  assert.equal(new Set(commands.map(c=>c.name)).size,9)
 })

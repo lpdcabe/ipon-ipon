@@ -16,6 +16,10 @@ import './style.css'
 document.documentElement.dataset.theme=localStorage.getItem('ipon-theme')||'light'
 const recoveryLink=new URLSearchParams(location.hash.slice(1)).get('type')==='recovery'
 const reviewParam=new URLSearchParams(location.search).get('review')
+const payLink=new URLSearchParams(location.search).get('tab')==='pay'
+if(payLink){
+  try{sessionStorage.setItem('ipon:pay','1')}catch{}
+}
 if(/^[a-f0-9-]{36}$/i.test(reviewParam)){
   try{sessionStorage.setItem('ipon:review',reviewParam)}catch{}
 }
@@ -145,18 +149,21 @@ function Dashboard({state,run,busy,result,close}){
   useEffect(()=>{
     try{
       sessionStorage.removeItem('ipon:review')
-      if(reviewId)sessionStorage.setItem(tabKey,'Pay Here')
+      if(reviewId||payLink||sessionStorage.getItem('ipon:pay'))sessionStorage.setItem(tabKey,'Pay Here')
+      sessionStorage.removeItem('ipon:pay')
     }catch{}
     const address=new URL(location.href)
-    if(address.searchParams.has('review')){
+    if(address.searchParams.has('review')||payLink){
+      if(payLink)address.searchParams.delete('tab')
       address.searchParams.delete('review')
       window.history.replaceState(window.history.state,'',address)
     }
     if(reviewId)document.getElementById('payment-'+reviewId)?.scrollIntoView({block:'center'})
   },[reviewId,tabKey])
   const [page,setPage]=useState(()=>{
-    if(reviewId)return 'Pay Here'
+    if(reviewId||payLink)return 'Pay Here'
     try{
+      if(sessionStorage.getItem('ipon:pay'))return 'Pay Here'
       const savedTab=sessionStorage.getItem(tabKey)
       if(tabs.includes(savedTab))return savedTab
     }catch{}
@@ -209,7 +216,7 @@ function Dashboard({state,run,busy,result,close}){
         <strong>{total===27560?'Challenge complete!':(52-ds.length)+' tickets left'}</strong><p>🔥 {current} week streak · Best {best}</p></article>
         <article><h3>To pay · {peso(sum(due.filter(d=>!reviewing(state,u.id,d.week))))}</h3>{state.rerollsLeft!=null&&<p>{state.rerollsLeft} of 2 rerolls left. Resets on the first of each month in Manila. Swaps are free.</p>}{due.length?<History game={game} draws={due} save={save}/>:<p>No outstanding amounts.</p>}</article></div>
     </section>}
-    {page==='Home'&&<Insights draws={ds} extras={extras} best={best}/>}
+    {page==='Home'&&<Insights draws={ds} extras={extras} best={best} awards={state.badges}/>}
     {page==='Calendar'&&<article><h2>Savings calendar</h2>
       <strong>🔥 {current} week streak · Best {best}</strong>
       <p>Mark a ticket saved or pay before the next draw to continue your streak. Late deposits still count toward your goal.</p>

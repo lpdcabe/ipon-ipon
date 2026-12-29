@@ -18,7 +18,7 @@ export function ExtrasList({items}){
     {items.map(d=><p key={d.id}>{manila(d.saved)} · {money(d.amount)}</p>)}</>
 }
 
-export function Insights({draws,extras,best}){
+export function Insights({draws,extras,best,awards}){
   const deposits=draws.filter(d=>d.saved)
   const months=new Map()
   for(const d of [...deposits,...extras]){
@@ -28,7 +28,7 @@ export function Insights({draws,extras,best}){
   }
   const rows=[...months].sort(([a],[b])=>b.localeCompare(a)).map(([k,v])=>[k,total(v)])
   const peak=Math.max(1,...rows.map(r=>r[1]))
-  const badges=[['★ First save',deposits.length>0],['🔥 Four-week streak',best>=4],['◆ Halfway',deposits.length>=26],['🏆 All 52',deposits.length===52]]
+  const badges=awards??[['★ First save',deposits.length>0],['🔥 Four-week streak',best>=4],['◆ Halfway',deposits.length>=26],['🏆 All 52',deposits.length===52]]
   return <section className="insights"><article><h3>Monthly savings</h3>
     <p>Confirmed savings by month in Manila.</p>
     {rows.length?rows.map(([key,value])=><div className="bar" key={key}>

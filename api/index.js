@@ -1,5 +1,6 @@
 import {createHash} from 'node:crypto'
 import express from 'express'
+import {interactions} from '../discord.js'
 import {notifyMembers} from '../realtime.js'
 import {alertReceipt} from '../receipt-alert.js'
 import {createClient} from '@supabase/supabase-js'
@@ -17,6 +18,7 @@ if(demo){
   await local.call(b.id,'join',g.code)
   await local.db.exec("update ipon.groups set starts=date_trunc('week', (now() at time zone 'Asia/Manila') + interval '1 day')::date-22")
 }
+app.post('/api/discord',express.raw({type:'application/json',limit:'256kb'}),interactions)
 app.use('/api/submit',express.json({limit:'1250kb'}))
 app.use('/api/payment',express.json({limit:'360kb'}))
 app.use(express.json({limit:'4kb'}))
