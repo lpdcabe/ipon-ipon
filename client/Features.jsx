@@ -12,23 +12,6 @@ export function Countdown({g}){
   <span>{new Date(g.departure+'T00:00:00Z').toLocaleDateString('en-PH',{dateStyle:'long',timeZone:'UTC'})}</span></aside>
 }
 
-export function Extra({run,busy}){
-  const [id,set]=useState(()=>crypto.randomUUID())
-  const [notice,message]=useState('')
-  return <details className="extra"><summary>＋ Record extra deposit</summary>
-    <form onSubmit={async e=>{
-      e.preventDefault()
-      const form=e.currentTarget,amount=form.elements.amount.value
-      if(await post(run,'extra',{amount,id})){
-        message(money(Number(amount))+' recorded.');form.reset();set(crypto.randomUUID())
-      }
-    }}>
-      <label>Extra savings (₱)<input disabled={!!busy} name="amount" type="number" inputMode="decimal" required min=".01" max="1000000" step=".01" onChange={()=>{set(crypto.randomUUID());message('')}}/></label>
-      <p>Record money already set aside. This adds to your trip balance without completing a ticket.</p>
-      <button disabled={!!busy}>Record deposit</button><p role="status">{notice}</p>
-    </form></details>
-}
-
 export function ExtrasList({items}){
   if(!items.length)return null
   return <><h3>Extra deposits · {money(total(items))}</h3>
@@ -45,9 +28,9 @@ export function Insights({draws,extras,best}){
   }
   const rows=[...months].sort(([a],[b])=>b.localeCompare(a)).map(([k,v])=>[k,total(v)])
   const peak=Math.max(1,...rows.map(r=>r[1]))
-  const badges=[['★ First save',deposits.length>0],['✦ Extra effort',extras.length>0],['🔥 Four-week streak',best>=4],['◆ Halfway',deposits.length>=26],['🏆 All 52',deposits.length===52]]
+  const badges=[['★ First save',deposits.length>0],['🔥 Four-week streak',best>=4],['◆ Halfway',deposits.length>=26],['🏆 All 52',deposits.length===52]]
   return <section className="insights"><article><h3>Monthly savings</h3>
-    <p>Confirmed tickets and extra deposits by month in Manila.</p>
+    <p>Confirmed savings by month in Manila.</p>
     {rows.length?rows.map(([key,value])=><div className="bar" key={key}>
       <span>{key}</span><progress value={value} max={peak}/><strong>{money(value)}</strong>
     </div>):<p>Your first deposit will start the chart.</p>}</article>

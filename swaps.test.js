@@ -183,3 +183,19 @@ test('Private receipts, review, resubmission, locked tickets and approval totals
   await assert.rejects(act(a,'approve',{id:next}),/already reviewed/)
   assert.deepEqual((await call(b,'state')).payments.map(p=>p.status),['approved','rejected'])
 })
+
+test('Ticket-only migration rejects extra deposits and allows ticket receipts',async t=>{
+  const {db,users,call}=await localDatabase(true)
+  t.after(()=>db.close())
+  const [a,b]=users.map(u=>u.id)
+  const {g}=await call(a,'create','Trip')
+  await call(b,'join',g.code)
+  await db.query('insert into ipon.draws(uid,week,amount) values($1,1,60)',[b])
+  const {readFile}=await import('node:fs/promises')
+  await db.exec(await readFile('supabase/migrations/202612300012_tickets_only.sql','utf8'))
+  const submit=(items,extra)=>call(b,'submit',JSON.stringify({items,extra,ref:'TEST123',image:'data:image/jpeg;base64,/9j/AAAA'}))
+  const tickets=[{week:1,amount:60}]
+  await assert.rejects(submit([],100),/disabled/)
+  await assert.rejects(submit(tickets,50),/disabled/)
+  assert.equal((await submit(tickets)).payments[0].total,60)
+})

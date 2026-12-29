@@ -202,7 +202,7 @@ function Dashboard({state,run,busy,result,close}){
           </div>
         </div>
         {groupExtras>0&&<p>Extra deposits included: You {peso(sumMoney(extras))} / Group {peso(groupExtras)}</p>}
-        <strong>{total===27560?'Challenge complete!':(52-ds.length)+' tickets left'}</strong><p>🔥 {current} week streak · Best {best}</p>{state.features&&<button className="plain" onClick={()=>save(null)}>Add extra deposit</button>}</article>
+        <strong>{total===27560?'Challenge complete!':(52-ds.length)+' tickets left'}</strong><p>🔥 {current} week streak · Best {best}</p></article>
         <article><h3>To save · {peso(sum(due.filter(d=>!reviewing(state,u.id,d.week))))}</h3>{state.rerollsLeft!=null&&<p>{state.rerollsLeft} of 2 rerolls left. Resets on the first of each month in Manila. Swaps are free.</p>}{due.length?<History game={game} draws={due} save={save}/>:<p>No outstanding amounts.</p>}</article></div>
     </section>}
     {page==='Home'&&<Insights draws={ds} extras={extras} best={best}/>}

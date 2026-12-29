@@ -36,14 +36,13 @@ function Review({payment:p,run,busy}){
 export function Receipts({state,run,busy,client,initial,reviewId}){
   const {members,u,payments,adminEmails}=state
   const [chosen,choose]=useState(initial?[initial]:[])
-  const [extra,setExtra]=useState('')
   const [image,setImage]=useState('')
   const [loading,load]=useState(false)
   const [message,say]=useState('')
   const unpaid=m=>m.draws.filter(d=>!d.saved&&!pending(state,m.id,d.week))
   const tickets=unpaid(members.find(m=>m.id===u.id))
   const items=tickets.filter(d=>chosen.some(c=>c.week===d.week&&c.amount===d.amount)).map(({week,amount})=>({week,amount}))
-  const total=items.reduce((n,d)=>n+d.amount,0)+Number(extra)
+  const total=items.reduce((n,d)=>n+d.amount,0)
   const disabled=Boolean(busy)||loading
   async function upload(e){
     const file=e.target.files[0]
@@ -57,10 +56,10 @@ export function Receipts({state,run,busy,client,initial,reviewId}){
     if(!confirm('Submit proof of '+money(total)+'? Selected tickets will be locked during review.'))return
     load(true)
     say('Submitting receipt…')
-    const ok=await run('submit',{entry:JSON.stringify({items,extra:extra||0,image})})
+    const ok=await run('submit',{entry:JSON.stringify({items,image})})
     load(false)
     if(!ok||ok.failure){say(ok?.failure||'IPON is busy. Please try again in a moment.');return}
-    setImage('');setExtra('');choose([])
+    setImage('');choose([])
     say(ok==='direct'?'Submitted for review. The Discord alert may be delayed or missing.':'Submitted for review. Your savings will update after approval.')
   }
   const outstanding=tickets.reduce((n,d)=>n+d.amount,0)
@@ -79,13 +78,13 @@ export function Receipts({state,run,busy,client,initial,reviewId}){
       <Payment client={client} id={u.id} admin={!!adminEmails} due={money(outstanding)}/>
       <article><h2>Submit payment</h2>
         {!payments?<p>{adminEmails?'Run migration 011 in Supabase to enable receipt review.':'Payment review is awaiting admin setup.'}</p>:
+        !tickets.length?<p role="status">{message||"No unpaid tickets available. Check payment history for submissions under review."}</p>:
         <form onSubmit={submit}>
           <p>Select tickets before transferring. Tickets under review are excluded.</p>
           {tickets.map(d=><label className="pick" key={d.week}>
             <input type="checkbox" checked={items.some(i=>i.week===d.week)} onChange={e=>choose(e.target.checked?[...items,d]:items.filter(i=>i.week!==d.week))}/>
             Week {d.week} · {money(d.amount)}
           </label>)}
-          <label>Extra deposit (optional)<input type="number" min="0" max="1000000" step="0.01" placeholder="₱0" value={extra} onChange={e=>setExtra(e.target.value)}/></label>
           <h3 aria-live="polite">Transfer total · {money(total)}</h3>
           <label>Receipt screenshot<input disabled={disabled} type="file" accept="image/jpeg,image/png,image/webp" onChange={upload}/></label>
           <p>Keep the amount and date visible. Hide unrelated balances and personal details. Only the admin can open your uploaded receipt.</p>

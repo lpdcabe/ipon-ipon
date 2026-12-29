@@ -38,6 +38,9 @@ app.post('/api/:op',async(req,res)=>{
   if(op==='submit'){
     let proof
     try{proof=JSON.parse(entry)}catch{}
+    if(!Array.isArray(proof?.items)||!proof.items.length||Number(proof.extra??0)!==0)
+      return res.status(400).json({error:'Select unpaid tickets only. Extra deposits are disabled.'})
+    delete proof.extra
     if(typeof proof?.image!=='string'||!proof.image.startsWith('data:image/jpeg;base64,/9j/'))
       return res.status(400).json({error:'Upload a receipt screenshot.'})
     // Use the existing unique receipt key for identical image detection.
