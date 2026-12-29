@@ -191,7 +191,6 @@ function Dashboard({state,run,busy,result,close}){
     {page==='Home'&&<section className="dashboard">
       <article className="hero"><Machine/>
         <h2>{g.raffle_paused?'Raffle paused':left?left+' draw'+(left===1?'':'s')+' ready':!g.starts?'Invite a friend':ds.length===52?'All tickets drawn':'Next draw · '+drawTime(next,g.raffle_zone)}</h2>
-        {me.firstFiveLimit<1040&&ds.length<5&&<p>Weeks 1–5 · Your maximum draw is {peso(me.firstFiveLimit)}</p>}
         {left>0?<button disabled={!!busy} onClick={()=>run('draw',{ticket:ds.length+1})}>Draw week {ds.length+1} ✦</button>:!g.starts&&invite}
         <p>{g.raffle_paused?'Existing deposits can still be saved.':timing(g)}{g.advance&&!g.raffle_paused?' · One week ahead allowed':''}</p>
       </article>
