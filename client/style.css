@@ -238,3 +238,4 @@ nav[aria-label="Challenge"] { grid-template-columns:repeat(6,minmax(0,1fr)); fle
 .proof [data-result=rejected] { background:#ffafa7 }
 .ledger .row { flex-wrap:wrap; gap:4px }
 .pay-flow input[type=file] { font-size:14px; padding:10px }
+.pay-flow form img { max-height:300px; object-fit:contain }

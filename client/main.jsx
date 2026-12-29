@@ -297,10 +297,28 @@ function Account({id}){
         return true
       }
       const token=auth?(await auth.getSession()).data.session?.access_token:id
-      const response=await fetch('/api/'+op,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(payload),signal:background?AbortSignal.timeout(10000):undefined})
-      const data=await response.json().catch(()=>null)
+      const response=await fetch('/api/'+op,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(payload),signal:background?AbortSignal.timeout(10000):op==='submit'?AbortSignal.timeout(20000):undefined}).catch(err=>{
+        if(op==='submit'&&client)return null
+        throw err
+      })
+      let data=response?await response.json().catch(()=>null):null
       if(request!==version.current)return
-      if(!response.ok){
+      let direct=false
+      if(op==='submit'&&client&&(!response||response.status===413||response.status>=500||(!data&&![401,403].includes(response.status)))){
+        const proof=JSON.parse(payload.entry)
+        const bytes=Uint8Array.from(atob(proof.image.split(',')[1]),c=>c.charCodeAt(0))
+        const digest=await crypto.subtle.digest('SHA-256',bytes)
+        proof.ref=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('').toUpperCase()
+        const result=await client.rpc('ipon_action',{op:'submit',entry:JSON.stringify(proof),ticket:null})
+        if(result.error){
+          if(result.error.message==='This transfer reference has already been submitted.')throw Error('This screenshot was already submitted. Check payment history before retrying.')
+          if(result.error.code==='P0001')throw Error(result.error.message)
+          throw Error('Could not verify the upload. Check payment history before retrying. '+(result.error.code||''))
+        }
+        direct=true
+        data=result.data
+      }
+      if(!direct&&!response.ok){
         if(response.status<500&&(op==='state'||[401,403].includes(response.status))){
           set(null);close();warn(data?.error||'Please sign in again.');return
         }
@@ -318,10 +336,11 @@ function Account({id}){
         reveal(data.members.find(m=>m.id===id).draws.find(d=>d.week===payload.ticket))
 
       }
-      set(data);setStale(false);warn('');return true
+      set(data);setStale(false);warn('');return direct?'direct':true
     }catch(e){
       if(request!==version.current)return
       if(rolling)close()
+      if(op==='submit')return {failure:e.message}
       if(background)setStale(true)
       else warn(e.message)
     }finally{

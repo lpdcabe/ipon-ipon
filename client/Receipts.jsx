@@ -56,11 +56,12 @@ export function Receipts({state,run,busy,client,initial,reviewId}){
     e.preventDefault()
     if(!confirm('Submit proof of '+money(total)+'? Selected tickets will be locked during review.'))return
     load(true)
+    say('Submitting receipt…')
     const ok=await run('submit',{entry:JSON.stringify({items,extra:extra||0,image})})
     load(false)
-    if(!ok){say('Submission failed. Check the error above before retrying.');return}
+    if(!ok||ok.failure){say(ok?.failure||'IPON is busy. Please try again in a moment.');return}
     setImage('');setExtra('');choose([])
-    say('Submitted for review. Your savings will update after approval.')
+    say(ok==='direct'?'Submitted for review. The Discord alert may be delayed or missing.':'Submitted for review. Your savings will update after approval.')
   }
   const outstanding=tickets.reduce((n,d)=>n+d.amount,0)
   return <>
