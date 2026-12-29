@@ -130,7 +130,7 @@ test('Payment QR is scoped to the group and only admins can publish or remove it
   await call(b,'join',g.code)
   await call(c,'create','Other')
   const qr=(id,action,value=null)=>call(id,'payment',value,action)
-  const image='data:image/jpeg;base64,/9j/AAAA'
+  const image='data:image/jpeg;base64,/9j/'+'A'.repeat(340000)
   await assert.rejects(qr(b,'publish',image),/Admin/)
   await assert.rejects(qr(a,'publish','https://example.org'),/Invalid/)
   await qr(a,'publish',image)

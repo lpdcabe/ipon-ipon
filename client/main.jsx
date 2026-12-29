@@ -146,7 +146,7 @@ function Dashboard({state,run,busy}){
         <h2>{g.title}</h2></div>
       <nav aria-label="Challenge">{['Home','Tickets','Calendar','History','Group','Pay Here'].map(t=><button key={t} aria-current={page===t?'page':undefined} className={page===t?'':'plain'} onClick={()=>show(t)}>{t}</button>)}</nav>
     </div>
-    {page==='Pay Here'&&<Payment key={g.code} auth={auth} id={u.id} admin={!!state.adminEmails} due={peso(due.reduce((n,d)=>n+d.amount,0))}/>}
+    {page==='Pay Here'&&<Payment key={g.code} client={client} id={u.id} admin={!!state.adminEmails} due={peso(due.reduce((n,d)=>n+d.amount,0))}/>}
     {page==='Home'&&<section className="dashboard">
       <article className="hero"><Machine/>
         <h2>{g.raffle_paused?'Raffle paused':left?left+' draw'+(left===1?'':'s')+' ready':!g.starts?'Invite a friend':ds.length===52?'All tickets drawn':'Next draw · '+drawTime(next,g.raffle_zone)}</h2>

@@ -1,4 +1,4 @@
-﻿import React,{useEffect,useState} from 'react'
+import React,{useEffect,useState} from 'react'
 
 async function prepare(file){
   if(!['image/png','image/jpeg','image/webp'].includes(file.type)||file.size>10485760)
@@ -20,17 +20,31 @@ async function prepare(file){
   throw Error('Crop the image around the QR code and try again.')
 }
 
-export default function Payment({auth,id,admin,due}){
+export default function Payment({client,id,admin,due}){
   const [image,setImage]=useState(null),[preview,setPreview]=useState(null)
   const [busy,setBusy]=useState(true),[error,setError]=useState('')
   async function request(action,entry=null){
     setBusy(true)
     setError('')
     try{
-      const token=auth?(await auth.getSession()).data.session?.access_token:id
-      const response=await fetch('/api/payment',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({action,entry})})
-      const data=await response.json()
-      if(!response.ok)throw Error(admin&&response.status===404?'Run migration 010 in Supabase to enable QR uploads.':data.error||'Payment QR unavailable.')
+      let data,error,status
+      if(client){
+        const result=await client.rpc('ipon_payment',{op:action,entry})
+        data=result.data
+        error=result.error
+        status=result.status
+      }else{
+        const response=await fetch('/api/payment',{method:'POST',headers:{Authorization:'Bearer '+id,'Content-Type':'application/json'},body:JSON.stringify({action,entry})})
+        status=response.status
+        data=await response.json().catch(()=>null)
+      }
+      if(status===401)throw Error('Sign in again to access the payment QR.')
+      if(status===413)throw Error('Crop the image around the QR code and try again.')
+      if(admin&&error?.code==='PGRST202')throw Error('Run migration 010 in Supabase to enable QR uploads.')
+      if(error?.code==='P0001')throw Error(error.message)
+      if(error||status>=400||!data||!(data.image===null||data.image?.startsWith?.('data:image/jpeg;base64,')))
+        throw Error('Could not verify the payment QR. Refresh and try again.')
+      if(action==='publish'&&data.image!==entry)throw Error('Could not confirm the upload. Please try again.')
       setImage(data.image)
       setPreview(null)
     }catch(e){setError(e.message)}
