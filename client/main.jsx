@@ -188,7 +188,19 @@ function Dashboard({state,run,busy}){
       {members.map(m=><details key={m.id}><summary>{m.name} · {peso(saved(m.draws))} saved · {m.draws.length} draws</summary>
         {m.firstFiveLimit<1040&&<p>Weeks 1–5 · Draw limit {peso(m.firstFiveLimit)}</p>}
         {state.features&&<ExtrasList items={state.extras.filter(e=>e.uid===m.id)}/>}
-        {m.draws.map(d=><p key={d.week}>Week {d.week} · {peso(d.amount)} · {d.saved?'Saved':'Pending'}</p>)}
+        {m.draws.map(d=>{
+          const free=state.freeDraws?.find(r=>r.member_id===m.id&&r.week===d.week)
+          return <div className="row" key={d.week}>
+            <div>Week {d.week} · {peso(d.amount)} · {d.saved?'Saved':'Pending'}
+              {free&&<p>Free reroll · {peso(free.previous)} → {peso(free.replacement)}</p>}
+            </div>
+            {state.adminEmails&&state.freeDraws&&!free&&!d.saved&&m.draws.length<52&&
+              <button disabled={!!busy} onClick={()=>{
+                if(confirm('Replace '+m.name+'’s week '+d.week+' ticket of '+peso(d.amount)+' now? This one-time free reroll posts to Discord and leaves their monthly allowance unchanged.'))
+                  run('free',{ticket:d.week,entry:JSON.stringify({uid:m.id,amount:d.amount})})
+              }}>Free reroll</button>}
+          </div>
+        })}
       </details>)}</article>}
   </>
 }

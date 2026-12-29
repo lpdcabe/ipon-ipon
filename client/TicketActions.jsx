@@ -39,6 +39,7 @@ export function TicketActions({draw,game}){
 export function Changes({state}){
   if(!state.rerolls)return null
   const rows=[...state.rerolls.map(r=>({id:r.id,week:r.week,from:r.before_amount,to:r.after_amount,label:'Reroll'})),
+    ...(state.freeDraws||[]).filter(r=>r.member_id===state.u.id).map(r=>({id:'free-'+r.week,week:r.week,from:r.previous,to:r.replacement,label:'Free reroll'})),
     ...state.swaps.filter(s=>s.status==='accepted').map(s=>{
       const sent=s.sender===state.u.id
       const partner=state.members.find(m=>m.id===(sent?s.recipient:s.sender))

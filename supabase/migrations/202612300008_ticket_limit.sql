@@ -12,7 +12,8 @@ revoke all on function ipon.ticket_limit(uuid,int) from public,anon,authenticate
 do $$
 declare
   core text:=pg_get_functiondef('ipon.ipon_action(text,text,integer)'::regprocedure);
-  swaps text:=pg_get_functiondef('public.ipon_action(text,text,integer)'::regprocedure);
+  swaps text:=pg_get_functiondef(coalesce(to_regprocedure('ipon.before_free(text,text,integer)'),
+    'public.ipon_action(text,text,integer)'::regprocedure));
 begin
   if position('ipon.ticket_limit(who,ticket)' in core)=0 then
     core:=replace(core,'select who,ticket,n*20 from generate_series(1,52)',
