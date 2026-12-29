@@ -304,6 +304,7 @@ function Account({id}){
         if(response.status<500&&(op==='state'||[401,403].includes(response.status))){
           set(null);close();warn(data?.error||'Please sign in again.');return
         }
+        if(op==='submit'&&data?.error==='This transfer reference has already been submitted.')throw Error('This screenshot has already been submitted.')
         throw Error(data?.error||'Could not refresh IPON.')
       }
       if(op==='receipt')return data

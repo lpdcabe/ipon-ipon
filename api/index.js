@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto'
 import express from 'express'
 import {notifyMembers} from '../realtime.js'
 import {alertReceipt} from '../receipt-alert.js'
@@ -25,7 +26,7 @@ app.get('/api/config',(_,res)=>res.json(demo?{users:local.users}:{
 }))
 app.post('/api/:op',async(req,res)=>{
   const {op}=req.params
-  const {entry=null,ticket=null}=req.body||{}
+  let {entry=null,ticket=null}=req.body||{}
   const action=req.body?.action
   if(op==='payment'?!['read','publish','clear'].includes(action):!['state','create','join','draw','allow','remove','correct','departure','pause','restore','discord',
     'reroll','offer','accept','decline','cancel','schedule','free','submit','approve','reject','receipt'].includes(op) ||
@@ -34,6 +35,15 @@ app.post('/api/:op',async(req,res)=>{
   if(op==='payment'&&entry!==null&&typeof entry!=='string')return res.sendStatus(400)
   const authorization=req.get('authorization')
   if(!authorization?.startsWith('Bearer ')) return res.sendStatus(401)
+  if(op==='submit'){
+    let proof
+    try{proof=JSON.parse(entry)}catch{}
+    if(typeof proof?.image!=='string'||!proof.image.startsWith('data:image/jpeg;base64,/9j/'))
+      return res.status(400).json({error:'Upload a receipt screenshot.'})
+    // Use the existing unique receipt key for identical image detection.
+    proof.ref=createHash('sha256').update(Buffer.from(proof.image.split(',')[1],'base64')).digest('hex').toUpperCase()
+    entry=JSON.stringify(proof)
+  }
   try{
     if(demo){
       const id=authorization.slice(7)
