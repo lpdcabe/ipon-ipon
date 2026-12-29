@@ -1,3 +1,4 @@
+import PagedList from './PagedList.jsx'
 import React,{useState} from 'react'
 import Payment,{prepare} from './Payment.jsx'
 
@@ -43,6 +44,7 @@ function Review({payment:p,run,busy}){
 
 export function Receipts({state,run,busy,client,initial,reviewId}){
   const {members,u,payments,adminEmails}=state
+  const [firstPage,resetPage]=useState(0)
   const [chosen,choose]=useState(initial?[initial]:[])
   const [image,setImage]=useState('')
   const [loading,load]=useState(false)
@@ -67,7 +69,7 @@ export function Receipts({state,run,busy,client,initial,reviewId}){
     const ok=await run('submit',{entry:JSON.stringify({items,image,shareReceipt:true})})
     load(false)
     if(!ok||ok.failure){say(ok?.failure||'IPON is busy. Please try again in a moment.');return}
-    setImage('');choose([])
+    setImage('');choose([]);resetPage(n=>n+1)
     say((state.autoApproval?'Auto-approved. Your savings have been updated.':'Submitted for review. Your savings will update after approval.')+(ok==='direct'?' Discord delivery is unconfirmed.':''))
   }
   const outstanding=tickets.reduce((n,d)=>n+d.amount,0)
@@ -81,7 +83,7 @@ export function Receipts({state,run,busy,client,initial,reviewId}){
         const paid=m.draws.reduce((n,d)=>n+(d.saved?d.amount:0),0)+(state.extras||[]).filter(x=>x.uid===m.id).reduce((n,x)=>n+x.amount,0)
         return <div className="row" key={m.id}><strong>{m.name}</strong><p>{money(due-ready)} drawn · {money(ready)} saved · {money(waiting)} pending · {money(paid)} paid</p></div>
       })}
-      {payments.some(p=>p.status==='pending')&&<a href="#reviews">Review submissions ↓</a>}
+      {payments.some(p=>p.status==='pending')&&<a href="#reviews" onClick={()=>resetPage(n=>n+1)}>Review submissions ↓</a>}
     </article>}
     <section className="pay-flow">
       <Payment client={client} id={u.id} admin={!!adminEmails} due={money(outstanding)}/>
@@ -106,7 +108,8 @@ export function Receipts({state,run,busy,client,initial,reviewId}){
     {payments&&<article className="ledger" id="reviews">
       <h2>{adminEmails?'Group payment history':'My payment history'}</h2>
       {!payments.length&&<p>No payments submitted yet.</p>}
-      {payments.map(p=><div className="proof" key={p.id} id={'payment-'+p.id}>
+      <PagedList rows={payments} label="Payment history" initialIndex={payments.findIndex(p=>p.id===reviewId)} resetKey={firstPage}>
+      {p=><div className="proof" key={p.id} id={'payment-'+p.id}>
         {p.id===reviewId&&<small>OPENED FROM DISCORD</small>}
         <div className="row"><strong>{members.find(m=>m.id===p.payer)?.name} · {money(p.total)}</strong>
           <span data-result={p.status}>{p.automatic?'Auto-approved':p.status}</span></div>
@@ -114,7 +117,8 @@ export function Receipts({state,run,busy,client,initial,reviewId}){
         <p>{[...p.items.map(i=>'Week '+i.week+' · '+money(i.amount)),...(p.extra?['Extra · '+money(p.extra)]:[])].join(' / ')}</p>
         {p.reason&&<p>{p.reason} — Correct the details and resubmit above.</p>}
         {adminEmails&&<Review payment={p} run={run} busy={Boolean(busy)}/>}
-      </div>)}
+      </div>}
+      </PagedList>
     </article>}
   </>
 }

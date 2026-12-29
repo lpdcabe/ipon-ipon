@@ -1,3 +1,4 @@
+import PagedList from './PagedList.jsx'
 import {Receipts,pending as reviewing} from './Receipts.jsx'
 import Settings,{drawTime,timing} from './Settings.jsx'
 import {TicketActions,Changes} from './TicketActions.jsx'
@@ -123,13 +124,13 @@ function Progress({total,max=27560}){
   return <><progress value={total} max={max}/><p>{peso(total)} of {peso(max)} in confirmed tickets</p></>
 }
 function History({draws,save,game}){
-  return draws.length?[...draws].reverse().map(d=><div key={d.week} className="weekly-ticket"><div className="row">
+  return draws.length?<PagedList label="Weekly tickets" rows={[...draws].reverse()}>{d=><div key={d.week} className="weekly-ticket"><div className="row">
     <div>Week {d.week} · {peso(d.amount)}<p>{d.saved?'Paid '+date(d.saved):d.set_aside?'Saved '+date(d.set_aside):'Drawn '+date(d.drawn)}</p></div>
     {d.saved?'Paid':reviewing(game.state,game.state.u.id,d.week)?'Pending review':<div className="ticket-pay">
       {game.state.asideEnabled&&!d.set_aside&&<button className="plain" disabled={game.busy} onClick={()=>game.run('aside',{ticket:d.week,entry:String(d.amount)})}>Mark as saved</button>}
       <button disabled={game.busy} onClick={()=>save(d)}>Pay ticket</button>
     </div>}
-  </div><TicketActions draw={d} game={game}/></div>):<p>No draws yet.</p>
+  </div><TicketActions draw={d} game={game}/></div>}</PagedList>:<p>No draws yet.</p>
 }
 const tabs=['Home','Tickets','Calendar','History','Group','Pay Here']
 function Dashboard({state,run,busy,result,close}){
