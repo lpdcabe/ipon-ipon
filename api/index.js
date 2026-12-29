@@ -15,6 +15,7 @@ if(demo){
   await local.call(b.id,'join',g.code)
   await local.db.exec("update ipon.groups set starts=date_trunc('week', (now() at time zone 'Asia/Manila') + interval '1 day')::date-22")
 }
+app.use('/api/payment',express.json({limit:'360kb'}))
 app.use(express.json({limit:'4kb'}))
 app.use('/api',(_,res,next)=>{res.set('Cache-Control','no-store');next()})
 app.get('/api/config',(_,res)=>res.json(demo?{users:local.users}:{
@@ -23,25 +24,27 @@ app.get('/api/config',(_,res)=>res.json(demo?{users:local.users}:{
 app.post('/api/:op',async(req,res)=>{
   const {op}=req.params
   const {entry=null,ticket=null}=req.body||{}
-  if(!['state','create','join','draw','save','allow','remove','extra','correct','departure','pause','restore','discord',
+  const action=req.body?.action
+  if(op==='payment'?!['read','publish','clear'].includes(action):!['state','create','join','draw','save','allow','remove','extra','correct','departure','pause','restore','discord',
     'reroll','offer','accept','decline','cancel','schedule','free'].includes(op) ||
     (entry!==null && typeof entry!=='string') ||
     (ticket!==null && !Number.isInteger(ticket))) return res.sendStatus(400)
+  if(op==='payment'&&entry!==null&&typeof entry!=='string')return res.sendStatus(400)
   const authorization=req.get('authorization')
   if(!authorization?.startsWith('Bearer ')) return res.sendStatus(401)
   try{
     if(demo){
       const id=authorization.slice(7)
       if(!local.users.some(u=>u.id===id)) return res.sendStatus(401)
-      return res.json(await local.call(id,op,entry,ticket))
+      return res.json(await local.call(id,op,entry,op==='payment'?action:ticket))
     }
     const client=createClient(url,key,{
       global:{headers:{Authorization:authorization}},
       auth:{persistSession:false,autoRefreshToken:false}
     })
-    const {data,error,status}=await client.rpc('ipon_action',{op,entry,ticket})
+    const {data,error,status}=op==='payment'?await client.rpc('ipon_payment',{op:action,entry}):await client.rpc('ipon_action',{op,entry,ticket})
     if(error) return res.status(status||500).json({error:error.code==='P0001'?error.message:'Check your session and database setup.'})
-    if(op!=='state'){
+    if(op!=='state'&&op!=='payment'){
       try{await notifyMembers(data,url,key)}
       catch{console.warn('Refresh signal unavailable. Clients will sync on their next check.')}
     }

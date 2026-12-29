@@ -216,3 +216,12 @@ dialog.settings { padding:0; width:min(490px,100% - 28px); max-height:92dvh; tex
 .settings details { padding:14px 0 0; font-size:14px }
 .settings [role=alert] { font-weight:700; background:#ff796b22; padding:12px; border-radius:10px }
 @media(max-width:370px) { .settings .schedule-row { grid-template-columns:1fr; gap:6px } }
+
+nav[aria-label="Challenge"] { grid-template-columns:repeat(6,minmax(0,1fr)); flex-basis:clamp(510px,56vw,660px) }
+.payment { max-width:540px; margin:auto; text-align:center }
+.payment img { display:block; width:min(100%,320px); margin:16px auto; padding:12px; background:white; border-radius:16px }
+.payment a { color:inherit; font-weight:bold }
+.qr-edit { text-align:left; border-top:1px solid #8886; padding-top:12px; margin-top:22px }
+.qr-edit input { font-size:14px; max-width:100%; padding:10px }
+@media(max-width:900px){ .dashboard-head { display:block } nav[aria-label="Challenge"] { margin-top:14px; width:100% } }
+@media(max-width:560px){ nav[aria-label="Challenge"] { grid-template-columns:repeat(3,minmax(0,1fr)) } }

@@ -121,3 +121,22 @@ test('Free redraws, regular rerolls, accepted swaps and one-time Discord catch-u
   await call(b,'save',null,2)
   await assert.rejects(free(a,b,40,2),/already saved/)
 })
+
+test('Payment QR is scoped to the group and only admins can publish or remove it',async t=>{
+  const {db,users,call}=await localDatabase()
+  t.after(()=>db.close())
+  const [a,b,c]=users.map(u=>u.id)
+  const {g}=await call(a,'create','Trip')
+  await call(b,'join',g.code)
+  await call(c,'create','Other')
+  const qr=(id,action,value=null)=>call(id,'payment',value,action)
+  const image='data:image/jpeg;base64,/9j/AAAA'
+  await assert.rejects(qr(b,'publish',image),/Admin/)
+  await assert.rejects(qr(a,'publish','https://example.org'),/Invalid/)
+  await qr(a,'publish',image)
+  assert.equal((await qr(b,'read')).image,image)
+  assert.equal((await qr(c,'read')).image,null)
+  await assert.rejects(qr(b,'clear'),/Admin/)
+  await qr(a,'clear')
+  assert.equal((await qr(b,'read')).image,null)
+})
