@@ -1,0 +1,45 @@
+import express from 'express'
+import {createClient} from '@supabase/supabase-js'
+
+const app=express()
+const {SUPABASE_URL:url,SUPABASE_PUBLISHABLE_KEY:key}=process.env
+const demo=!process.env.VERCEL && process.argv.includes('--demo')
+if(!demo && (!url || !key || key.startsWith('sb_secret_') || !key.startsWith('sb_publishable_')))
+  throw Error('Set SUPABASE_URL and a Supabase publishable key in .env. See README.md.')
+let local
+if(demo){
+  local=await (await import('../local.js')).localDatabase()
+  const [a,b]=local.users
+  const {g}=await local.call(a.id,'create','Sunday Savers')
+  await local.call(b.id,'join',g.code)
+  await local.db.exec("update ipon.groups set starts=date_trunc('week', (now() at time zone 'Asia/Manila') + interval '1 day')::date-22")
+}
+app.use(express.json({limit:'4kb'}))
+app.use('/api',(_,res,next)=>{res.set('Cache-Control','no-store');next()})
+app.get('/api/config',(_,res)=>res.json(demo?{users:local.users}:{url,key}))
+app.post('/api/:op',async(req,res)=>{
+  const {op}=req.params
+  const {entry=null,ticket=null}=req.body||{}
+  if(!['state','create','join','draw','save','allow','remove'].includes(op) ||
+    (entry!==null && typeof entry!=='string') ||
+    (ticket!==null && !Number.isInteger(ticket))) return res.sendStatus(400)
+  const authorization=req.get('authorization')
+  if(!authorization?.startsWith('Bearer ')) return res.sendStatus(401)
+  try{
+    if(demo){
+      const id=authorization.slice(7)
+      if(!local.users.some(u=>u.id===id)) return res.sendStatus(401)
+      return res.json(await local.call(id,op,entry,ticket))
+    }
+    const client=createClient(url,key,{
+      global:{headers:{Authorization:authorization}},
+      auth:{persistSession:false,autoRefreshToken:false}
+    })
+    const {data,error,status}=await client.rpc('ipon_action',{op,entry,ticket})
+    if(error) return res.status(status||500).json({error:error.code==='P0001'?error.message:'Check your session and database setup.'})
+    res.json(data)
+  }catch(e){
+    res.status(400).json({error:e.code==='P0001'?e.message:'Unable to update savings.'})
+  }
+})
+export default app

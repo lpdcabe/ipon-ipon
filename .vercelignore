@@ -1,0 +1,7 @@
+.env*
+ipon.sqlite*
+node_modules
+client/dist
+supabase
+test.js
+README.md
