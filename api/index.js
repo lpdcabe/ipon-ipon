@@ -1,4 +1,5 @@
 import express from 'express'
+import {notifyMembers} from '../realtime.js'
 import {createClient} from '@supabase/supabase-js'
 
 const app=express()
@@ -37,6 +38,10 @@ app.post('/api/:op',async(req,res)=>{
     })
     const {data,error,status}=await client.rpc('ipon_action',{op,entry,ticket})
     if(error) return res.status(status||500).json({error:error.code==='P0001'?error.message:'Check your session and database setup.'})
+    if(op!=='state'){
+      try{await notifyMembers(data,url,key)}
+      catch{console.warn('Refresh signal unavailable. Clients will sync on their next check.')}
+    }
     res.json(data)
   }catch(e){
     res.status(400).json({error:e.code==='P0001'?e.message:'Unable to update savings.'})

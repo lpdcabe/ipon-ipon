@@ -4,6 +4,7 @@ import {createClient} from '@supabase/supabase-js'
 import machine from './machine.svg?raw'
 import {Raffle,Sound,startDraw,drawDuration} from './Raffle.jsx'
 import {Install} from './Install.jsx'
+import {useLiveUpdates} from './useLiveUpdates.js'
 import {schedule} from './calendar.js'
 import {Countdown,Extra,ExtrasList,Insights,Management,Reset,Theme,total as sumMoney} from './Features.jsx'
 import './style.css'
@@ -17,7 +18,8 @@ const sum=ds=>ds.reduce((n,d)=>n+d.amount,0)
 const saved=ds=>sum(ds.filter(d=>d.saved))
 const Machine=()=> <div className="machine" dangerouslySetInnerHTML={{__html:machine}}/>
 const config=await fetch('/api/config').then(r=>r.json())
-const auth=config.users?null:createClient(config.url,config.key).auth
+const client=config.users?null:createClient(config.url,config.key)
+const auth=client?.auth
 
 function Login(){
   const [forgot,recover]=useState(false)
@@ -186,17 +188,28 @@ function Admin({emails,run,busy}){
 }
 function Account({id}){
   const [state,set]=useState(null),[busy,mark]=useState(''),[error,warn]=useState(''),[result,reveal]=useState(null)
-  const lock=useRef(false),showing=useRef(false)
-  function close(){showing.current=false;reveal(null)}
-  async function run(op='state',payload={}){
-    if(lock.current)return
-    lock.current=true
-    mark(op)
+  const lock=useRef(false),pending=useRef(false),version=useRef(0),reading=useRef(false)
+  const [stale,setStale]=useState(false)
+  const live=useLiveUpdates(client,id,()=>run('state',{},true))
+  function close(){reveal(null)}
+  function flush(){
+    if(pending.current&&!lock.current&&!reading.current){
+      pending.current=false
+      run('state',{},true)
+    }
+  }
+  async function run(op='state',payload={},background=false){
+    if(lock.current||(background&&reading.current)){
+      if(background)pending.current=true
+      return
+    }
+    if(background)reading.current=true
+    else{lock.current=true;mark(op);if(reading.current)pending.current=true}
+    const request=++version.current
     const rolling=op==='preview'||op==='draw'
     try{
       const started=rolling?startDraw():0
       if(rolling){
-        showing.current=true
         reveal({preview:op==='preview',week:payload.ticket})
       }
       if(op==='preview'){
@@ -205,23 +218,41 @@ function Account({id}){
         return true
       }
       const token=auth?(await auth.getSession()).data.session?.access_token:id
-      const response=await fetch('/api/'+op,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(payload)})
-      const data=await response.json()
-      if(!response.ok)throw Error(data.error||'Please sign in again.')
+      const response=await fetch('/api/'+op,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(payload),signal:background?AbortSignal.timeout(10000):undefined})
+      const data=await response.json().catch(()=>null)
+      if(request!==version.current)return
+      if(!response.ok){
+        if(response.status<500&&(op==='state'||[401,403].includes(response.status))){
+          set(null);close();warn(data?.error||'Please sign in again.');return
+        }
+        throw Error(data?.error||'Could not refresh IPON.')
+      }
+      if(!data?.u)throw Error('Invalid account response.')
+      if(!client&&op!=='state'&&'BroadcastChannel' in window){
+        const channel=new BroadcastChannel('ipon-demo')
+        channel.postMessage('refresh');channel.close()
+      }
       if(op==='draw'){
         await new Promise(done=>setTimeout(done,Math.max(0,started+drawDuration()-performance.now())))
         reveal(data.members.find(m=>m.id===id).draws.at(-1))
 
       }
-      set(data);warn('');return true
-    }catch(e){if(rolling)close();if(op==='state')set(null);warn(e.message)}finally{lock.current=false;mark('')}
+      set(data);setStale(false);warn('');return true
+    }catch(e){
+      if(request!==version.current)return
+      if(rolling)close()
+      if(background)setStale(true)
+      else warn(e.message)
+    }finally{
+      if(background)reading.current=false
+      else{lock.current=false;mark('')}
+      flush()
+    }
   }
-  useEffect(()=>{
-    run()
-    const timer=setInterval(()=>{if(!document.hidden&&!showing.current)run()},30000)
-    return ()=>clearInterval(timer)
-  },[])
   return <>
+    <div className="sync" role="status" data-live={live&&!stale}>
+      {stale?'Sync interrupted · Retrying':!state&&!error?'Connecting…':live?'Live updates':'Periodic updates'}
+    </div>
     {error&&<p role="alert">{error} <button className="copy" onClick={()=>run()}>Refresh</button></p>}
     {state?.adminEmails&&<Admin emails={state.adminEmails} run={run} busy={busy}/>}
     {state?.adminEmails&&state.g&&!state.features&&<aside className="setup-note">

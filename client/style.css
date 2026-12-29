@@ -177,3 +177,6 @@ button.google,[data-theme=dark] button.google { display:flex; align-items:center
 .setup-note a { color:inherit; text-underline-offset:3px }
 .setup-note ol { padding-left:20px; font-weight:500 }
 .setup-note li { margin:8px 0 }
+.sync { display:flex; gap:7px; align-items:center; justify-content:flex-end; font-size:13px; margin-bottom:12px }
+.sync::before { content:""; background:#d89319; width:8px; height:8px; border-radius:50% }
+.sync[data-live=true]::before { background:#159e74; box-shadow:0 0 0 3px #159e7422 }
