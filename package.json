@@ -5,7 +5,7 @@
   "main": "server.js",
   "scripts": {
     "dev": "node --env-file-if-exists=.env server.js --dev",
-    "test": "node --test test.js calendar.test.js realtime.test.js swaps.test.js",
+    "test": "node --test test.js calendar.test.js realtime.test.js swaps.test.js schedule.test.js",
     "start": "node --env-file-if-exists=.env server.js",
     "build": "vite build client",
     "demo": "node server.js --demo"

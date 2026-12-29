@@ -81,6 +81,14 @@ Choose **Save later** on a draw, then open **To save** or **History**. Offer ano
 
 Each member gets two rerolls per Manila calendar month without rollover. A reroll replaces a pending amount with an unused amount and returns the previous ticket to the pool. Once all 52 tickets have been drawn, no replacement remains. See **History → Draw changes** for completed exchanges. Discord's original draw announcements remain unchanged.
 
+## Raffle settings
+
+Run `supabase/migrations/202612300007_schedule.sql` in the SQL Editor after 002 and any other installed updates. If enabling Discord for the first time later, reapply 007 after 004. Open **Raffle settings** as the admin once a second member joins.
+
+The first date is editable before week one opens. The selected weekday controls subsequent draws. Start now opens week one immediately. Unlock next week releases just the next scheduled draw early for everyone. Advance mode lets each member draw one week ahead after the first unlock. Pausing suspends new draws and reminders while the calendar continues, so missed weeks are available on resume. Saved amounts and existing draws remain intact.
+
+Discord checks every five minutes. The draw reminder follows the scheduled opening or 9 AM local time, whichever is later. Pending reminders run at 9 AM two days before the next deadline. The schedule activity panel shows the last 25 changes.
+
 ## Local verification
 
 `npm test` runs the migration against in-memory PostgreSQL via PGlite with simulated Supabase identities. Hosted email delivery, Auth and PostgREST require a configured project for end-to-end testing.

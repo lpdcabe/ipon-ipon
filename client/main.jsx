@@ -1,3 +1,4 @@
+import Settings,{drawTime,timing} from './Settings.jsx'
 import {TicketActions,Changes} from './TicketActions.jsx'
 import React,{useState,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
@@ -76,7 +77,7 @@ function Login(){
       wait(false)
     }
   }
-  return <section className="welcome"><article className="hero"><small>✦ THE SUNDAY RAFFLE</small>
+  return <section className="welcome"><article className="hero"><small>✦ THE WEEKLY RAFFLE</small>
     <h1>Draw weekly.<br/>Save together.</h1><Machine/><p>52 tickets · ₱20 to ₱1,040 · ₱27,560 goal</p></article>
     <article><h2>{forgot?'Reset password':login?'Welcome back':'Start saving'}</h2>
     <p>Use the email approved by your IPON admin.</p>
@@ -126,16 +127,16 @@ function Dashboard({state,run,busy}){
   const [page,show]=useState('Home')
   const {u,g,members,week}=state
   const ds=members.find(m=>m.id===u.id).draws
-  const {weeks,current,best}=schedule(g.starts,ds,week)
+  const {weeks,current,best}=schedule(g.starts,ds,week,g.opens,state.available)
   const groupTickets=members.reduce((n,m)=>n+saved(m.draws),0)
   const groupExtras=sumMoney(state.extras||[])
   const groupTotal=groupTickets+groupExtras
   const extras=(state.extras||[]).filter(d=>d.uid===u.id)
-  const due=ds.filter(d=>!d.saved),left=week-ds.length,total=saved(ds)
+  const due=ds.filter(d=>!d.saved),left=Math.max(0,(state.available??week)-ds.length),total=saved(ds)
   const invite=<p>Invite code <strong>{g.code}</strong></p>
   const game={state,run,ds,busy:Boolean(busy)}
   const save=d=>run('save',{ticket:d.week,entry:String(d.amount)})
-  const next=Date.parse(g.starts+'T00:00:00+08:00')+week*604800000
+  const next=g.opens?.[ds.length+(g.advance&&week>0? -1:0)]??Date.parse(g.starts+'T00:00:00+08:00')+week*604800000
   return <>
     <Countdown g={g}/>
     <div className="dashboard-head">
@@ -145,9 +146,9 @@ function Dashboard({state,run,busy}){
     </div>
     {page==='Home'&&<section className="dashboard">
       <article className="hero"><Machine/>
-        <h2>{left?left+' draw'+(left===1?'':'s')+' ready':!g.starts?'Invite a friend':week===52?'All tickets drawn':'Next draw · '+date(next)}</h2>
+        <h2>{g.raffle_paused?'Raffle paused':left?left+' draw'+(left===1?'':'s')+' ready':!g.starts?'Invite a friend':ds.length===52?'All tickets drawn':'Next draw · '+drawTime(next,g.raffle_zone)}</h2>
         {left>0?<button disabled={!!busy} onClick={()=>run('draw',{ticket:ds.length+1})}>Draw week {ds.length+1} ✦</button>:!g.starts&&invite}
-        <p>Unlocks Sundays at midnight · Manila time</p>
+        <p>{g.raffle_paused?'Existing deposits can still be saved.':timing(g)}{g.advance&&!g.raffle_paused?' · One week ahead allowed':''}</p>
       </article>
       <div><article className="mint">
         <div className="balances">
@@ -165,10 +166,10 @@ function Dashboard({state,run,busy}){
     {page==='Home'&&<Insights draws={ds} extras={extras} best={best}/>}
     {page==='Calendar'&&<article><h2>Savings calendar</h2>
       <strong>🔥 {current} week streak · Best {best}</strong>
-      <p>Save before the following Sunday in Manila to continue your streak. Late deposits still count toward your goal.</p>
+      <p>Save before the next scheduled draw to continue your streak. Late deposits still count toward your goal.</p>
       {!g.starts?<p>Dates appear when a second member joins.</p>:
         <div className="grid calendar">{weeks.map(w=><div key={w.no} data-status={w.status} aria-current={w.no===week?'date':undefined}>
-          <small>WEEK {w.no}</small><br/>{date(w.time)}<br/>
+          <small>WEEK {w.no}</small><br/>{drawTime(w.time,g.raffle_zone)}<br/>
           {w.amount?peso(w.amount):'?'}<br/><strong>{w.status}</strong>
         </div>)}</div>}
     </article>}
@@ -273,9 +274,11 @@ function Account({id}){
     }
   }
   return <>
+    <div className="dashboard-tools">
+    {state?.adminEmails&&state.g?.raffle_zone&&<Settings state={state} run={run} busy={busy} error={error}/>}
     <div className="sync" role="status" data-live={live&&!stale}>
       {stale?'Sync interrupted · Retrying':!state&&!error?'Connecting…':live?'Live updates':'Periodic updates'}
-    </div>
+    </div></div>
     {error&&<p role="alert">{error} <button className="copy" onClick={()=>run()}>Refresh</button></p>}
     {state?.adminEmails&&<Admin emails={state.adminEmails} run={run} busy={busy}/>}
     {state?.directory&&<Management state={state} run={run} busy={busy}/>}

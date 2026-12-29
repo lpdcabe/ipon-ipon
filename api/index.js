@@ -24,7 +24,7 @@ app.post('/api/:op',async(req,res)=>{
   const {op}=req.params
   const {entry=null,ticket=null}=req.body||{}
   if(!['state','create','join','draw','save','allow','remove','extra','correct','departure','pause','restore','discord',
-    'reroll','offer','accept','decline','cancel'].includes(op) ||
+    'reroll','offer','accept','decline','cancel','schedule'].includes(op) ||
     (entry!==null && typeof entry!=='string') ||
     (ticket!==null && !Number.isInteger(ticket))) return res.sendStatus(400)
   const authorization=req.get('authorization')
