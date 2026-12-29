@@ -33,7 +33,7 @@ function Review({payment:p,run,busy}){
   </>
 }
 
-export function Receipts({state,run,busy,client,initial}){
+export function Receipts({state,run,busy,client,initial,reviewId}){
   const {members,u,payments,adminEmails}=state
   const [chosen,choose]=useState(initial?[initial]:[])
   const [extra,setExtra]=useState('')
@@ -99,7 +99,8 @@ export function Receipts({state,run,busy,client,initial}){
     {payments&&<article className="ledger" id="reviews">
       <h2>{adminEmails?'Group payment history':'My payment history'}</h2>
       {!payments.length&&<p>No payments submitted yet.</p>}
-      {payments.map(p=><div className="proof" key={p.id}>
+      {payments.map(p=><div className="proof" key={p.id} id={'payment-'+p.id}>
+        {p.id===reviewId&&<small>OPENED FROM DISCORD</small>}
         <div className="row"><strong>{members.find(m=>m.id===p.payer)?.name} · {money(p.total)}</strong>
           <span data-result={p.status}>{p.status}</span></div>
         <p>{new Date(p.submitted).toLocaleString()} · Ref {p.ref}</p>

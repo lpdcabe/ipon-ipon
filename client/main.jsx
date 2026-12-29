@@ -14,6 +14,10 @@ import {Countdown,ExtrasList,Insights,Management,Reset,Theme,total as sumMoney} 
 import './style.css'
 document.documentElement.dataset.theme=localStorage.getItem('ipon-theme')||'light'
 const recoveryLink=new URLSearchParams(location.hash.slice(1)).get('type')==='recovery'
+const reviewParam=new URLSearchParams(location.search).get('review')
+if(/^[a-f0-9-]{36}$/i.test(reviewParam)){
+  try{sessionStorage.setItem('ipon:review',reviewParam)}catch{}
+}
 const authFailed=[location.hash,location.search].some(part=>new URLSearchParams(part.slice(1)).has('error'))
 
 const peso=n=>'₱'+n.toLocaleString('en-US')
@@ -129,7 +133,25 @@ function Dashboard({state,run,busy,result,close}){
   const [selection,select]=useState(null)
   const {u,g,members,week}=state
   const tabKey='ipon:tab:'+u.id+':'+g.code
+  const [reviewId]=useState(()=>{
+    let id=reviewParam
+    try{id=id||sessionStorage.getItem('ipon:review')}catch{}
+    return state.adminEmails&&state.payments?.some(p=>p.id===id)?id:null
+  })
+  useEffect(()=>{
+    try{
+      sessionStorage.removeItem('ipon:review')
+      if(reviewId)sessionStorage.setItem(tabKey,'Pay Here')
+    }catch{}
+    const address=new URL(location.href)
+    if(address.searchParams.has('review')){
+      address.searchParams.delete('review')
+      window.history.replaceState(window.history.state,'',address)
+    }
+    if(reviewId)document.getElementById('payment-'+reviewId)?.scrollIntoView({block:'center'})
+  },[reviewId,tabKey])
   const [page,setPage]=useState(()=>{
+    if(reviewId)return 'Pay Here'
     try{
       const savedTab=sessionStorage.getItem(tabKey)
       if(tabs.includes(savedTab))return savedTab
@@ -162,7 +184,7 @@ function Dashboard({state,run,busy,result,close}){
         <h2>{g.title}</h2></div>
       <nav aria-label="Challenge">{tabs.map(t=><button key={t} aria-current={page===t?'page':undefined} className={page===t?'':'plain'} onClick={()=>{select(null);show(t)}}>{t}</button>)}</nav>
     </div>
-    {page==='Pay Here'&&<Receipts client={client} state={state} run={run} busy={busy} initial={selection}/>}
+    {page==='Pay Here'&&<Receipts reviewId={reviewId} client={client} state={state} run={run} busy={busy} initial={selection}/>}
     {page==='Home'&&<section className="dashboard">
       <article className="hero"><Machine/>
         <h2>{g.raffle_paused?'Raffle paused':left?left+' draw'+(left===1?'':'s')+' ready':!g.starts?'Invite a friend':ds.length===52?'All tickets drawn':'Next draw · '+drawTime(next,g.raffle_zone)}</h2>

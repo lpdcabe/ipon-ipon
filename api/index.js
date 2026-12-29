@@ -1,5 +1,6 @@
 import express from 'express'
 import {notifyMembers} from '../realtime.js'
+import {alertReceipt} from '../receipt-alert.js'
 import {createClient} from '@supabase/supabase-js'
 
 const app=express()
@@ -45,6 +46,10 @@ app.post('/api/:op',async(req,res)=>{
     })
     const {data,error,status}=op==='payment'?await client.rpc('ipon_payment',{op:action,entry}):await client.rpc('ipon_action',{op,entry,ticket})
     if(error) return res.status(status||500).json({error:error.code==='P0001'?error.message:'Check your session and database setup.'})
+    if(op==='submit'){
+      try{await alertReceipt(data,entry)}
+      catch{console.warn('Receipt saved but Discord notification failed.')}
+    }
     if(op!=='state'&&op!=='payment'&&op!=='receipt'){
       try{await notifyMembers(data,url,key)}
       catch{console.warn('Refresh signal unavailable. Clients will sync on their next check.')}
