@@ -124,9 +124,21 @@ function History({draws,save,game}){
     {d.saved?'✓ Saved':<button disabled={Boolean(game.busy)} onClick={()=>save(d)}>Mark as saved</button>}
   </div><TicketActions draw={d} game={game}/></div>):<p>No draws yet.</p>
 }
+const tabs=['Home','Tickets','Calendar','History','Group','Pay Here']
 function Dashboard({state,run,busy}){
-  const [page,show]=useState('Home')
   const {u,g,members,week}=state
+  const tabKey='ipon:tab:'+u.id+':'+g.code
+  const [page,setPage]=useState(()=>{
+    try{
+      const savedTab=sessionStorage.getItem(tabKey)
+      if(tabs.includes(savedTab))return savedTab
+    }catch{}
+    return 'Home'
+  })
+  function show(tab){
+    setPage(tab)
+    try{sessionStorage.setItem(tabKey,tab)}catch{}
+  }
   const me=members.find(m=>m.id===u.id)
   const ds=me.draws
   const {weeks,current,best}=schedule(g.starts,ds,week,g.opens,state.available)
@@ -144,7 +156,7 @@ function Dashboard({state,run,busy}){
     <div className="dashboard-head">
       <div><small>{g.starts?'WEEK '+week+' / 52':'WAITING FOR MEMBERS'} · {u.name}</small>
         <h2>{g.title}</h2></div>
-      <nav aria-label="Challenge">{['Home','Tickets','Calendar','History','Group','Pay Here'].map(t=><button key={t} aria-current={page===t?'page':undefined} className={page===t?'':'plain'} onClick={()=>show(t)}>{t}</button>)}</nav>
+      <nav aria-label="Challenge">{tabs.map(t=><button key={t} aria-current={page===t?'page':undefined} className={page===t?'':'plain'} onClick={()=>show(t)}>{t}</button>)}</nav>
     </div>
     {page==='Pay Here'&&<Payment key={g.code} client={client} id={u.id} admin={!!state.adminEmails} due={peso(due.reduce((n,d)=>n+d.amount,0))}/>}
     {page==='Home'&&<section className="dashboard">
@@ -299,7 +311,7 @@ function Account({id}){
     {error&&<p role="alert">{error} <button className="copy" onClick={()=>run()}>Refresh</button></p>}
     {state?.adminEmails&&<Admin emails={state.adminEmails} run={run} busy={busy}/>}
     {state?.directory&&<Management state={state} run={run} busy={busy}/>}
-    {!state?busy&&'Loading…':state.g?<Dashboard state={state} run={run} busy={busy}/>:<Groups run={run}/>}
+    {!state?busy&&'Loading…':state.g?<Dashboard key={state.g.code} state={state} run={run} busy={busy}/>:<Groups run={run}/>}
     {result&&<Raffle draw={result} close={close} save={()=>{close();run('save',{ticket:result.week,entry:String(result.amount)})}}/>}
   </>
 }
