@@ -65,6 +65,14 @@ Run `supabase/migrations/202612290005_features.sql` once in Supabase SQL Editor 
 - Enter a consenting member's numeric Discord user ID to enable Friday mentions for pending tickets. Clear the field to opt out. Only active members are eligible, with up to 80 mentions per reminder.
 - Password recovery uses the current app origin. Allow the live origin with a trailing slash and any development origins you use under Supabase Auth redirect URLs. Confirm the recovery email template uses the confirmation link.
 
+## Cloudflare Turnstile
+
+1. Create a Managed widget in Cloudflare Turnstile for `ipon-system-seven.vercel.app`. Leave pre-clearance off.
+2. Set the public `TURNSTILE_SITE_KEY` in Vercel Production and redeploy. Verify that the widget loads on the sign-in page.
+3. In Supabase Authentication, enable CAPTCHA protection, select Turnstile and enter the matching secret there only. Test a sign-in in another browser before ending the admin session.
+
+Supabase verifies tokens for password sign-in, registration and password recovery. Google uses its own OAuth flow. All clients sharing this Supabase project must supply valid tokens once enforcement is enabled. Use a separate development widget for local testing.
+
 ## Local verification
 
 `npm test` runs the migration against in-memory PostgreSQL via PGlite with simulated Supabase identities. Hosted email delivery, Auth and PostgREST require a configured project for end-to-end testing.

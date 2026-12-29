@@ -4,6 +4,7 @@ import {createClient} from '@supabase/supabase-js'
 import machine from './machine.svg?raw'
 import {Raffle,Sound,startDraw,drawDuration} from './Raffle.jsx'
 import {Install} from './Install.jsx'
+import Turnstile from './Turnstile.jsx'
 import {useLiveUpdates} from './useLiveUpdates.js'
 import {schedule} from './calendar.js'
 import {Countdown,Extra,ExtrasList,Insights,Management,Reset,Theme,total as sumMoney} from './Features.jsx'
@@ -22,6 +23,9 @@ const client=config.users?null:createClient(config.url,config.key)
 const auth=client?.auth
 
 function Login(){
+  const [captchaToken,verify]=useState('')
+  const [attempt,resetWidget]=useState(0)
+  const blocked=Boolean(config.turnstileSiteKey&&!captchaToken)
   const [forgot,recover]=useState(false)
   const [login,toggle]=useState(true)
   const [message,set]=useState(authFailed?'Sign-in was cancelled or failed. Please try again.':'')
@@ -51,20 +55,25 @@ function Login(){
   }
   async function submit(e){
     e.preventDefault()
-    if(busy)return
+    if(busy||blocked)return
     wait(true)
     const {email,password,name}=Object.fromEntries(new FormData(e.currentTarget))
     set('Please wait…')
     try{
       if(forgot){
-        const {error}=await auth.resetPasswordForEmail(email,{redirectTo:location.origin+'/'})
+        const {error}=await auth.resetPasswordForEmail(email,{redirectTo:location.origin+'/',captchaToken:captchaToken||undefined})
         set(error?.message||'If the account exists, check your email for the reset link.')
         return
       }
-      const {error}=login?await auth.signInWithPassword({email,password}):
-        await auth.signUp({email,password,options:{data:{name},emailRedirectTo:location.origin}})
+      const options={captchaToken:captchaToken||undefined}
+      const {error}=login?await auth.signInWithPassword({email,password,options}):
+        await auth.signUp({email,password,options:{...options,data:{name},emailRedirectTo:location.origin}})
       set(error?.message||'Check your email to confirm your account.')
-    }catch(e){set(e.message)}finally{wait(false)}
+    }catch(e){set(e.message)}finally{
+      verify('')
+      resetWidget(n=>n+1)
+      wait(false)
+    }
   }
   return <section className="welcome"><article className="hero"><small>✦ THE SUNDAY RAFFLE</small>
     <h1>Draw weekly.<br/>Save together.</h1><Machine/><p>52 tickets · ₱20 to ₱1,040 · ₱27,560 goal</p></article>
@@ -86,7 +95,8 @@ function Login(){
       {!login&&<label>Display name<input name="name" required maxLength={30}/></label>}
       <label>Email<input name="email" type="email" required/></label>
       {!forgot&&<label>Password<input name="password" type="password" required minLength={8}/></label>}
-      <button disabled={busy}>{forgot?'Send reset link':login?'Sign in':'Create account →'}</button>
+      {config.turnstileSiteKey&&<Turnstile key={attempt} sitekey={config.turnstileSiteKey} verify={verify}/>}
+      <button disabled={busy||blocked}>{forgot?'Send reset link':login?'Sign in':'Create account →'}</button>
     </form>
     {login&&<button className="plain" onClick={()=>{recover(!forgot);set('')}}>{forgot?'Back to sign in':'Forgot password?'}</button>}
     {!forgot&&<button className="plain" onClick={()=>{toggle(!login);set('')}}>{login?'Create an account':'Already registered? Sign in'}</button>}</article>

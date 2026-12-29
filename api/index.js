@@ -17,7 +17,9 @@ if(demo){
 }
 app.use(express.json({limit:'4kb'}))
 app.use('/api',(_,res,next)=>{res.set('Cache-Control','no-store');next()})
-app.get('/api/config',(_,res)=>res.json(demo?{users:local.users}:{url,key}))
+app.get('/api/config',(_,res)=>res.json(demo?{users:local.users}:{
+  url,key,turnstileSiteKey:process.env.TURNSTILE_SITE_KEY?.trim()
+}))
 app.post('/api/:op',async(req,res)=>{
   const {op}=req.params
   const {entry=null,ticket=null}=req.body||{}
