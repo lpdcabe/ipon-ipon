@@ -29,7 +29,7 @@ app.post('/api/:op',async(req,res)=>{
   let {entry=null,ticket=null}=req.body||{}
   const action=req.body?.action
   if(op==='payment'?!['read','publish','clear'].includes(action):!['state','create','join','draw','allow','remove','correct','departure','pause','restore','discord',
-    'reroll','offer','accept','decline','cancel','schedule','free','aside','submit','approve','reject','receipt'].includes(op) ||
+    'reroll','offer','accept','decline','cancel','schedule','free','aside','submit','approve','reject','receipt','share'].includes(op) ||
     (entry!==null && typeof entry!=='string') ||
     (ticket!==null && !Number.isInteger(ticket))) return res.sendStatus(400)
   if(op==='payment'&&entry!==null&&typeof entry!=='string')return res.sendStatus(400)
@@ -48,6 +48,7 @@ app.post('/api/:op',async(req,res)=>{
     entry=JSON.stringify(proof)
   }
   try{
+    if(op==='share'&&demo)return res.status(400).json({error:'Discord sharing is disabled in demo mode.'})
     if(demo){
       const id=authorization.slice(7)
       if(!local.users.some(u=>u.id===id)) return res.sendStatus(401)
@@ -57,12 +58,25 @@ app.post('/api/:op',async(req,res)=>{
       global:{headers:{Authorization:authorization}},
       auth:{persistSession:false,autoRefreshToken:false}
     })
+    if(op==='share'){
+      const {id,confirmed}=JSON.parse(entry)
+      if(confirmed!==true||!(/^[a-f0-9-]{36}$/i.test(id)))return res.sendStatus(400)
+      const state=await client.rpc('ipon_action',{op:'state'})
+      if(!state.data?.adminEmails||!state.data.payments?.some(p=>p.id===id))
+        return res.status(400).json({error:'Group admin access required.'})
+      const receipt=await client.rpc('ipon_action',{op:'receipt',entry:JSON.stringify({id})})
+      if(!receipt.data?.image)return res.status(400).json({error:'Receipt unavailable.'})
+      const proof=JSON.stringify({id,shareReceipt:true,image:receipt.data.image})
+      const sent=await alertReceipt(state.data,proof,process.env,'share').catch(()=>false)
+      if(!sent)return res.status(502).json({error:'Delivery unconfirmed. Check #payment-receipts before retrying.'})
+      return res.json({sent:true})
+    }
     const {data,error,status}=op==='payment'?await client.rpc('ipon_payment',{op:action,entry}):await client.rpc('ipon_action',{op,entry,ticket})
     if(error) return res.status(status||500).json({error:error.code==='P0001'?error.message:
       op==='submit'?'Receipt upload failed. Check payment history before retrying. ('+(error.code||status)+')':'Check your session and database setup.'})
     if(['submit','approve','reject'].includes(op)){
-      try{await alertReceipt(data,entry,process.env,op)}
-      catch{console.warn('Receipt saved but Discord notification failed.')}
+      try{data.discordSent=Boolean(await alertReceipt(data,entry,process.env,op))}
+      catch{data.discordSent=false;console.warn('Receipt saved but Discord notification failed.')}
     }
     if(op!=='state'&&op!=='payment'&&op!=='receipt'){
       try{await notifyMembers(data,url,key)}

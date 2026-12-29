@@ -3,7 +3,8 @@ export async function alertReceipt(state,entry,env=process.env,op='submit'){
   const group=env.DISCORD_RECEIPTS_GROUP?.trim()
   if(!group||state.g?.code!==group||!/^https:\/\/discord\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(hook))return
   const input=JSON.parse(entry)
-  const status={submit:'pending',approve:'approved',reject:'rejected'}[op]
+  if(op==='share'&&!state.adminEmails)return
+  const status=op==='share'?state.payments?.find(p=>p.id===input.id)?.status:{submit:'pending',approve:'approved',reject:'rejected'}[op]
   const payment=state.payments?.find(p=>p.status===status&&(op==='submit'
     ?p.payer===state.u.id&&p.ref===input.ref.toUpperCase().replace(/[ -]/g,'')
     :p.id===input.id))
@@ -23,7 +24,7 @@ export async function alertReceipt(state,entry,env=process.env,op='submit'){
   }
   const payload={username:'IPON Receipts',allowed_mentions:{parse:[]},embeds:[embed]}
   const body=new FormData()
-  if(op==='submit'){
+  if(op==='submit'||op==='share'){
     embed.url='https://ipon-system-seven.vercel.app/?review='+payment.id
     if(input.shareReceipt===true){
       const file=new Blob([Buffer.from(input.image.split(',')[1],'base64')],{type:'image/jpeg'})
@@ -36,4 +37,10 @@ export async function alertReceipt(state,entry,env=process.env,op='submit'){
     method:'POST',redirect:'error',signal:AbortSignal.timeout(7000),body
   })
   if(!response.ok)throw Error('Discord receipt alert unavailable')
+  if(embed.image){
+    const message=await response.json()
+    if(!message.attachments?.some(a=>a.filename==='receipt.jpg')&&!message.embeds?.some(e=>e.image?.url))
+      throw Error('Attachment missing')
+  }
+  return true
 }

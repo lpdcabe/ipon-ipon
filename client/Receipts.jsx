@@ -8,6 +8,12 @@ function Review({payment:p,run,busy}){
   const [image,setImage]=useState('')
   const [reason,setReason]=useState('')
   const [failed,setFailed]=useState(false)
+  const [delivery,setDelivery]=useState('')
+  async function share(){
+    if(!confirm('Post this screenshot, name, amount, weeks and status to everyone in #payment-receipts? Confirm the payer agreed and no sensitive details are visible. This creates a new message.'))return
+    const result=await run('share',{entry:JSON.stringify({id:p.id,confirmed:true})})
+    setDelivery(result?.sent?'Posted to Discord.':result?.failure||'Delivery unconfirmed. Check Discord before retrying.')
+  }
   async function view(){
     const data=await run('receipt',{entry:JSON.stringify({id:p.id})})
     setFailed(!data?.image)
@@ -23,6 +29,8 @@ function Review({payment:p,run,busy}){
     <button className="plain" disabled={busy} onClick={()=>image?setImage(''):view()}>{image?'Hide receipt':'View receipt'}</button>
     {failed&&<p role="alert">Could not complete review. Refresh and check the payment status.</p>}
     {image&&<><img src={image} alt="Submitted transfer receipt"/>
+      <button className="plain" disabled={busy||delivery==='Posted to Discord.'} onClick={share}>Share in Discord</button>
+      <p role="status">{delivery}</p>
       {p.status==='pending'&&<>
         <p>Match the screenshot, date and amount against the incoming bank transfer before approving.</p>
         <button disabled={busy} onClick={()=>decide('approve')}>Approve {money(p.total)}</button>

@@ -19,7 +19,7 @@ test('one empty signal per distinct member without financial or account details'
 
 test('Discord shares new screenshots only on confirmed submission and sends status updates without files',async t=>{
   const {alertReceipt}=await import('./receipt-alert.js')
-  const send=t.mock.method(globalThis,'fetch',async()=>({ok:true}))
+  const send=t.mock.method(globalThis,'fetch',async()=>({ok:true,json:async()=>({attachments:[{filename:'receipt.jpg'}]})}))
   const env={DISCORD_RECEIPTS_WEBHOOK:'https://discord.com/api/webhooks/123/mock',DISCORD_RECEIPTS_GROUP:'target'}
   const payment={id:crypto.randomUUID(),payer:'member',status:'pending',ref:'PRIVATE123',total:599,items:[{week:1},{week:3}]}
   const state={g:{code:'target'},u:{id:'member'},members:[{id:'member',name:'Sam'}],payments:[{...payment,id:crypto.randomUUID(),payer:'other'},payment]}
@@ -42,6 +42,13 @@ test('Discord shares new screenshots only on confirmed submission and sends stat
   await alertReceipt(state,JSON.stringify({ref:payment.ref}),env)
   assert.equal(send.mock.calls.at(-1).arguments[1].body.has('files[0]'),false)
   state.u.id='admin'
+  const share=JSON.stringify({id:payment.id,shareReceipt:true,image:JSON.parse(entry).image})
+  assert.equal(await alertReceipt(state,share,env,'share'),undefined)
+  state.adminEmails=[]
+  assert.equal(await alertReceipt(state,share,env,'share'),true)
+  assert.equal(send.mock.calls.at(-1).arguments[1].body.get('files[0]').name,'receipt.jpg')
+  send.mock.mockImplementationOnce(async()=>({ok:true,json:async()=>({attachments:[]})}))
+  await assert.rejects(alertReceipt(state,share,env,'share'),/Attachment missing/)
   for(const [op,status] of [['approve','approved'],['reject','rejected']]){
     payment.status=status
     await alertReceipt(state,JSON.stringify({id:payment.id,reason:'confidential'}),env,op)

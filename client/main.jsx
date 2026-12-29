@@ -329,7 +329,7 @@ function Account({id}){
         if(op==='submit'&&data?.error==='This transfer reference has already been submitted.')throw Error('This screenshot has already been submitted.')
         throw Error(data?.error||'Could not refresh IPON.')
       }
-      if(op==='receipt')return data
+      if(op==='receipt'||op==='share')return data
       if(!data?.u)throw Error('Invalid account response.')
       if(!client&&op!=='state'&&'BroadcastChannel' in window){
         const channel=new BroadcastChannel('ipon-demo')
@@ -340,11 +340,11 @@ function Account({id}){
         reveal(data.members.find(m=>m.id===id).draws.find(d=>d.week===payload.ticket))
 
       }
-      set(data);setStale(false);warn('');return direct?'direct':true
+      set(data);setStale(false);warn('');return direct||op==='submit'&&data.discordSent===false?'direct':true
     }catch(e){
       if(request!==version.current)return
       if(rolling)close()
-      if(op==='submit')return {failure:e.message}
+      if(op==='submit'||op==='share')return {failure:e.message}
       if(background)setStale(true)
       else warn(e.message)
     }finally{
