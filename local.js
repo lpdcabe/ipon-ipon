@@ -18,6 +18,7 @@ export async function localDatabase(){
   await db.exec(await readFile(new URL('./supabase/migrations/202612290001_ipon.sql',import.meta.url),'utf8'))
   await db.exec(await readFile(new URL('./supabase/migrations/202612290002_admin.sql',import.meta.url),'utf8'))
   await db.exec(await readFile(new URL('./supabase/migrations/202612290005_features.sql',import.meta.url),'utf8'))
+  await db.exec(await readFile(new URL('./supabase/migrations/202612300006_swaps.sql',import.meta.url),'utf8'))
   await db.exec("insert into ipon.access_list(email) values ('sam@example.org'),('jo@example.org')")
   const users=(await db.query("select id,raw_user_meta_data->>'name' as name from auth.users order by email like '%@gmail.com' desc,name desc")).rows
   const call=(id,op,entry=null,ticket=null)=>db.transaction(async tx=>{

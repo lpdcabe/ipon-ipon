@@ -1,3 +1,4 @@
+import {TicketActions,Changes} from './TicketActions.jsx'
 import React,{useState,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {createClient} from '@supabase/supabase-js'
@@ -115,11 +116,11 @@ function Groups({run}){
 function Progress({total,max=27560}){
   return <><progress value={total} max={max}/><p>{peso(total)} of {peso(max)} in confirmed tickets</p></>
 }
-function History({draws,save}){
-  return draws.length?[...draws].reverse().map(d=><div key={d.week} className="row">
+function History({draws,save,game}){
+  return draws.length?[...draws].reverse().map(d=><div key={d.week} className="weekly-ticket"><div className="row">
     <div>Week {d.week} · {peso(d.amount)}<p>{d.saved?'Saved '+date(d.saved):'Drawn '+date(d.drawn)}</p></div>
-    {d.saved?'✓ Saved':<button onClick={()=>save(d.week)}>Mark as saved</button>}
-  </div>):<p>No draws yet.</p>
+    {d.saved?'✓ Saved':<button disabled={Boolean(game.busy)} onClick={()=>save(d)}>Mark as saved</button>}
+  </div><TicketActions draw={d} game={game}/></div>):<p>No draws yet.</p>
 }
 function Dashboard({state,run,busy}){
   const [page,show]=useState('Home')
@@ -132,7 +133,8 @@ function Dashboard({state,run,busy}){
   const extras=(state.extras||[]).filter(d=>d.uid===u.id)
   const due=ds.filter(d=>!d.saved),left=week-ds.length,total=saved(ds)
   const invite=<p>Invite code <strong>{g.code}</strong></p>
-  const save=ticket=>run('save',{ticket})
+  const game={state,run,ds,busy:Boolean(busy)}
+  const save=d=>run('save',{ticket:d.week,entry:String(d.amount)})
   const next=Date.parse(g.starts+'T00:00:00+08:00')+week*604800000
   return <>
     <Countdown g={g}/>
@@ -158,7 +160,7 @@ function Dashboard({state,run,busy}){
         </div>
         {groupExtras>0&&<p>Extra deposits included: You {peso(sumMoney(extras))} / Group {peso(groupExtras)}</p>}
         <strong>{total===27560?'Challenge complete!':(52-ds.length)+' tickets left'}</strong><p>🔥 {current} week streak · Best {best}</p>{state.features&&<Extra run={run} busy={busy}/>}</article>
-        <article><h3>To save · {peso(sum(due))}</h3>{due.length?<History draws={due} save={save}/>:<p>No outstanding amounts.</p>}</article></div>
+        <article><h3>To save · {peso(sum(due))}</h3>{state.rerollsLeft!=null&&<p>{state.rerollsLeft} of 2 rerolls left. Resets on the first of each month in Manila. Swaps are free.</p>}{due.length?<History game={game} draws={due} save={save}/>:<p>No outstanding amounts.</p>}</article></div>
     </section>}
     {page==='Home'&&<Insights draws={ds} extras={extras} best={best}/>}
     {page==='Calendar'&&<article><h2>Savings calendar</h2>
@@ -170,7 +172,7 @@ function Dashboard({state,run,busy}){
           {w.amount?peso(w.amount):'?'}<br/><strong>{w.status}</strong>
         </div>)}</div>}
     </article>}
-    {page==='History'&&<article><h2>My history</h2><ExtrasList items={extras}/><h3>Weekly tickets</h3><History draws={ds} save={save}/></article>}
+    {page==='History'&&<article><h2>My history</h2><Changes state={state}/><ExtrasList items={extras}/><h3>Weekly tickets</h3><History game={game} draws={ds} save={save}/></article>}
     {page==='Tickets'&&<article><h2>My 52 tickets</h2><p>White · Available / Yellow · Pending / Green · Saved</p>
       <div className="grid">{Array.from({length:52},(_,i)=>{
         const n=(i+1)*20,d=ds.find(x=>x.amount===n)
@@ -227,7 +229,7 @@ function Account({id}){
     if(background)reading.current=true
     else{lock.current=true;mark(op);if(reading.current)pending.current=true}
     const request=++version.current
-    const rolling=op==='preview'||op==='draw'
+    const rolling=op==='preview'||op==='draw'||op==='reroll'
     try{
       const started=rolling?startDraw():0
       if(rolling){
@@ -253,9 +255,9 @@ function Account({id}){
         const channel=new BroadcastChannel('ipon-demo')
         channel.postMessage('refresh');channel.close()
       }
-      if(op==='draw'){
+      if(op==='draw'||op==='reroll'){
         await new Promise(done=>setTimeout(done,Math.max(0,started+drawDuration()-performance.now())))
-        reveal(data.members.find(m=>m.id===id).draws.at(-1))
+        reveal(data.members.find(m=>m.id===id).draws.find(d=>d.week===payload.ticket))
 
       }
       set(data);setStale(false);warn('');return true
@@ -278,7 +280,7 @@ function Account({id}){
     {state?.adminEmails&&<Admin emails={state.adminEmails} run={run} busy={busy}/>}
     {state?.directory&&<Management state={state} run={run} busy={busy}/>}
     {!state?busy&&'Loading…':state.g?<Dashboard state={state} run={run} busy={busy}/>:<Groups run={run}/>}
-    {result&&<Raffle draw={result} close={close} save={()=>{close();run('save',{ticket:result.week})}}/>}
+    {result&&<Raffle draw={result} close={close} save={()=>{close();run('save',{ticket:result.week,entry:String(result.amount)})}}/>}
   </>
 }
 function App(){

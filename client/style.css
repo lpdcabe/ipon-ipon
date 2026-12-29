@@ -180,3 +180,11 @@ button.google,[data-theme=dark] button.google { display:flex; align-items:center
 .balances :is(h1,h2) { font-size:clamp(24px,17cqi,44px); font-variant-numeric:tabular-nums }
 .balances p { margin:4px 0 0; font-size:13px }
 .balances > div + div progress { accent-color:#8056ed }
+.weekly-ticket { border-top:1px solid #918ba744; padding-block:6px }
+.weekly-ticket .row { border:0 }
+.exchange { display:flex; align-items:start; gap:8px; margin-bottom:10px; flex-wrap:wrap }
+.exchange details,.exchange .offer { flex:1 1 128px; border:0; padding:0 }
+.exchange summary { padding:10px 4px; font-size:14px }
+.exchange button { padding:8px; font-size:14px; width:auto }
+.exchange details button { width:100%; margin-bottom:5px }
+.exchange .offer { flex-basis:100%; background:#9377ff20; padding:12px; border-radius:14px }

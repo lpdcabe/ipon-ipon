@@ -73,6 +73,14 @@ Run `supabase/migrations/202612290005_features.sql` once in Supabase SQL Editor 
 
 Supabase verifies tokens for password sign-in, registration and password recovery. Google uses its own OAuth flow. All clients sharing this Supabase project must supply valid tokens once enforcement is enabled. Use a separate development widget for local testing.
 
+## Swaps and rerolls
+
+Run `supabase/migrations/202612300006_swaps.sql` in Supabase SQL Editor after 002 and any installed 005 upgrade. If adding 005 later, rerun 006 afterward.
+
+Choose **Save later** on a draw, then open **To save** or **History**. Offer another member a trade of different pending tickets from the same week. Either member can end a request before acceptance. Requests expire if a ticket changes, gets saved or would duplicate a later draw. Swaps do not consume rerolls.
+
+Each member gets two rerolls per Manila calendar month without rollover. A reroll replaces a pending amount with an unused amount and returns the previous ticket to the pool. Once all 52 tickets have been drawn, no replacement remains. See **History → Draw changes** for completed exchanges. Discord's original draw announcements remain unchanged.
+
 ## Local verification
 
 `npm test` runs the migration against in-memory PostgreSQL via PGlite with simulated Supabase identities. Hosted email delivery, Auth and PostgREST require a configured project for end-to-end testing.
