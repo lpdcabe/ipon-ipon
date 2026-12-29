@@ -5,7 +5,10 @@ import machine from './machine.svg?raw'
 import {Raffle,Sound,startDraw,drawDuration} from './Raffle.jsx'
 import {Install} from './Install.jsx'
 import {schedule} from './calendar.js'
+import {Countdown,Extra,ExtrasList,Insights,Management,Reset,Theme,total as sumMoney} from './Features.jsx'
 import './style.css'
+document.documentElement.dataset.theme=localStorage.getItem('ipon-theme')||'light'
+const recoveryLink=new URLSearchParams(location.hash.slice(1)).get('type')==='recovery'
 
 const peso=n=>'₱'+n.toLocaleString('en-US')
 const date=t=>new Date(t).toLocaleDateString('en-PH',{timeZone:'Asia/Manila',dateStyle:'medium'})
@@ -16,6 +19,7 @@ const config=await fetch('/api/config').then(r=>r.json())
 const auth=config.users?null:createClient(config.url,config.key).auth
 
 function Login(){
+  const [forgot,recover]=useState(false)
   const [login,toggle]=useState(true)
   const [message,set]=useState('')
   async function submit(e){
@@ -23,6 +27,11 @@ function Login(){
     const {email,password,name}=Object.fromEntries(new FormData(e.currentTarget))
     set('Please wait…')
     try{
+      if(forgot){
+        const {error}=await auth.resetPasswordForEmail(email,{redirectTo:location.origin+'/'})
+        set(error?.message||'If the account exists, check your email for the reset link.')
+        return
+      }
       const {error}=login?await auth.signInWithPassword({email,password}):
         await auth.signUp({email,password,options:{data:{name},emailRedirectTo:location.origin}})
       set(error?.message||'Check your email to confirm your account.')
@@ -30,15 +39,16 @@ function Login(){
   }
   return <section className="welcome"><article className="hero"><small>✦ THE SUNDAY RAFFLE</small>
     <h1>Draw weekly.<br/>Save together.</h1><Machine/><p>52 tickets · ₱20 to ₱1,040 · ₱27,560 goal</p></article>
-    <article><h2>{login?'Welcome back':'Start saving'}</h2>
+    <article><h2>{forgot?'Reset password':login?'Welcome back':'Start saving'}</h2>
     <p>Use the email approved by your IPON admin. Confirm your email after registration.</p>
     <form onSubmit={submit}>
       {!login&&<label>Display name<input name="name" required maxLength={30}/></label>}
       <label>Email<input name="email" type="email" required/></label>
-      <label>Password<input name="password" type="password" required minLength={8}/></label>
-      <button>{login?'Sign in':'Create account →'}</button>
+      {!forgot&&<label>Password<input name="password" type="password" required minLength={8}/></label>}
+      <button>{forgot?'Send reset link':login?'Sign in':'Create account →'}</button>
     </form><p role="status">{message}</p>
-    <button className="plain" onClick={()=>{toggle(!login);set('')}}>{login?'Create an account':'Already registered? Sign in'}</button></article>
+    {login&&<button className="plain" onClick={()=>{recover(!forgot);set('')}}>{forgot?'Back to sign in':'Forgot password?'}</button>}
+    {!forgot&&<button className="plain" onClick={()=>{toggle(!login);set('')}}>{login?'Create an account':'Already registered? Sign in'}</button>}</article>
   </section>
 }
 
@@ -52,7 +62,7 @@ function Groups({run}){
       </form></article>)}</section></>
 }
 function Progress({total,max=27560}){
-  return <><progress value={total} max={max}/><p>{peso(total)} of {peso(max)} saved</p></>
+  return <><progress value={total} max={max}/><p>{peso(total)} of {peso(max)} in confirmed tickets</p></>
 }
 function History({draws,save}){
   return draws.length?[...draws].reverse().map(d=><div key={d.week} className="row">
@@ -65,11 +75,13 @@ function Dashboard({state,run,busy}){
   const {u,g,members,week}=state
   const ds=members.find(m=>m.id===u.id).draws
   const {weeks,current,best}=schedule(g.starts,ds,week)
+  const extras=(state.extras||[]).filter(d=>d.uid===u.id)
   const due=ds.filter(d=>!d.saved),left=week-ds.length,total=saved(ds)
   const invite=<p>Invite code <strong>{g.code}</strong></p>
   const save=ticket=>run('save',{ticket})
   const next=Date.parse(g.starts+'T00:00:00+08:00')+week*604800000
   return <>
+    <Countdown g={g}/>
     <div className="dashboard-head">
       <div><small>{g.starts?'WEEK '+week+' / 52':'WAITING FOR MEMBERS'} · {u.name}</small>
         <h2>{g.title}</h2></div>
@@ -81,12 +93,14 @@ function Dashboard({state,run,busy}){
         {left>0?<button disabled={!!busy} onClick={()=>run('draw',{ticket:ds.length+1})}>Draw week {ds.length+1} ✦</button>:!g.starts&&invite}
         <p>Unlocks Sundays at midnight · Manila time</p>
       </article>
-      <div><article className="mint"><small>MY SAVINGS</small><h1>{peso(total)}</h1>
-        <Progress total={total}/><strong>{total===27560?'Challenge complete!':(52-ds.length)+' tickets left'}</strong><p>?? {current} week streak ? Best {best}</p></article>
+      <div><article className="mint"><small>MY SAVINGS</small><h1>{peso(total+sumMoney(extras))}</h1>
+        {state.features&&<p>Tickets {peso(total)} ? Extras {peso(sumMoney(extras))}</p>}
+        <Progress total={total}/><strong>{total===27560?'Challenge complete!':(52-ds.length)+' tickets left'}</strong><p>🔥 {current} week streak · Best {best}</p>{state.features&&<Extra run={run} busy={busy}/>}</article>
         <article><h3>To save · {peso(sum(due))}</h3>{due.length?<History draws={due} save={save}/>:<p>No outstanding amounts.</p>}</article></div>
     </section>}
+    {page==='Home'&&<Insights draws={ds} extras={extras} best={best}/>}
     {page==='Calendar'&&<article><h2>Savings calendar</h2>
-      <strong>?? {current} week streak ? Best {best}</strong>
+      <strong>🔥 {current} week streak · Best {best}</strong>
       <p>Save before the following Sunday in Manila to continue your streak. Late deposits still count toward your goal.</p>
       {!g.starts?<p>Dates appear when a second member joins.</p>:
         <div className="grid calendar">{weeks.map(w=><div key={w.no} data-status={w.status} aria-current={w.no===week?'date':undefined}>
@@ -94,16 +108,18 @@ function Dashboard({state,run,busy}){
           {w.amount?peso(w.amount):'?'}<br/><strong>{w.status}</strong>
         </div>)}</div>}
     </article>}
-    {page==='History'&&<article><h2>My history</h2><History draws={ds} save={save}/></article>}
+    {page==='History'&&<article><h2>My history</h2><ExtrasList items={extras}/><h3>Weekly tickets</h3><History draws={ds} save={save}/></article>}
     {page==='Tickets'&&<article><h2>My 52 tickets</h2><p>White · Available / Yellow · Pending / Green · Saved</p>
       <div className="grid">{Array.from({length:52},(_,i)=>{
         const n=(i+1)*20,d=ds.find(x=>x.amount===n)
         return <div key={n} className={d?d.saved?'mint':'yellow':''}>{peso(n)}<br/>{d?'W'+d.week+(d.saved?' ✓':' …'):'—'}</div>
       })}</div></article>}
     {page==='Group'&&<article><h2>Group savings</h2>
+      {state.features&&<h3>{peso(members.reduce((n,m)=>n+saved(m.draws),0)+sumMoney(state.extras))} including {peso(sumMoney(state.extras))} extra</h3>}
       <Progress total={members.reduce((n,m)=>n+saved(m.draws),0)} max={members.length*27560}/>
       {week<52&&invite}
       {members.map(m=><details key={m.id}><summary>{m.name} · {peso(saved(m.draws))} saved · {m.draws.length} draws</summary>
+        {state.features&&<ExtrasList items={state.extras.filter(e=>e.uid===m.id)}/>}
         {m.draws.map(d=><p key={d.week}>Week {d.week} · {peso(d.amount)} · {d.saved?'Saved':'Pending'}</p>)}
       </details>)}</article>}
   </>
@@ -112,7 +128,7 @@ function Admin({emails,run,busy}){
   const [email,setEmail]=useState('')
   return <article className="admin"><details>
     <summary>Admin · Manage access ({emails.length})</summary>
-    <button className="preview" disabled={!!busy} onClick={()=>run('preview')}>?? Preview raffle</button>
+    <button className="preview" disabled={!!busy} onClick={()=>run('preview')}>🎰 Preview raffle</button>
     <p>Approved users sign up with their own password. Adding an email does not send a message or join a group.</p>
     <form onSubmit={async e=>{
       e.preventDefault()
@@ -159,7 +175,7 @@ function Account({id}){
 
       }
       set(data);warn('');return true
-    }catch(e){if(rolling)close();warn(e.message)}finally{lock.current=false;mark('')}
+    }catch(e){if(rolling)close();if(op==='state')set(null);warn(e.message)}finally{lock.current=false;mark('')}
   }
   useEffect(()=>{
     run()
@@ -169,22 +185,32 @@ function Account({id}){
   return <>
     {error&&<p role="alert">{error} <button className="copy" onClick={()=>run()}>Refresh</button></p>}
     {state?.adminEmails&&<Admin emails={state.adminEmails} run={run} busy={busy}/>}
+    {state?.adminEmails&&state.g&&!state.features&&<p>Admin setup ? Run migration 005 in Supabase to enable extra deposits, member controls and trip settings.</p>}
+    {state?.directory&&<Management state={state} run={run} busy={busy}/>}
     {!state?busy&&'Loading…':state.g?<Dashboard state={state} run={run} busy={busy}/>:<Groups run={run}/>}
     {result&&<Raffle draw={result} close={close} save={()=>{close();run('save',{ticket:result.week})}}/>}
   </>
 }
 function App(){
+  const [reset,recover]=useState(recoveryLink)
+  const [notice,notify]=useState('')
   const [id,setId]=useState(config.users?.[0].id)
   useEffect(()=>{
     if(!auth)return
-    const {data}=auth.onAuthStateChange((event,session)=>setId(session?.user.id))
+    const {data}=auth.onAuthStateChange((event,session)=>{
+      if(event==='PASSWORD_RECOVERY')recover(true)
+      if(event==='SIGNED_OUT'){recover(false);notify('')}
+      setId(session?.user.id)
+    })
     return ()=>data.subscription.unsubscribe()
   },[])
   return <><header><strong><b>✳</b> ipon</strong>
-    <div className="tools"><Install/><Sound/>
+    <div className="tools"><Install/><Theme/><Sound/>
     {config.users?<div>Demo · <select aria-label="Demo member" value={id} onChange={e=>setId(e.target.value)}>
       {config.users.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}
     </select></div>:id&&<button className="copy" onClick={()=>auth.signOut()}>Sign out</button>}</div></header>
-    <main>{id?<Account key={id} id={id}/>:<Login/>}</main></>
+    <main>{notice&&<p role="status">{notice}</p>}
+      {id&&reset?<Reset auth={auth} finish={()=>{recover(false);notify('Password updated.')}}/>:id?<Account key={id} id={id}/>:<Login/>}
+    </main></>
 }
 createRoot(document.getElementById('root')).render(<App/>)

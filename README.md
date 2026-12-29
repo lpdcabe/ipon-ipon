@@ -25,6 +25,46 @@ The first Sunday on or after the second member joins starts week one in Manila. 
 
 For hosting, set HOST to the required bind address and configure the public HTTPS origin in Supabase Auth. Keep the demo disabled.
 
-## Tests
+## Discord setup
+
+In VIETNAM, create a private category for challenge participants. Allow chat in general-chat and achievements. Disable Send Messages for ordinary members in the other notification channels. Members with access can see names, amounts and savings totals.
+
+Under Server Settings → Integrations → Webhooks, create one IPON webhook per destination. Select the correct channel, save, then copy the URL directly into Supabase Vault. Never commit these values.
+
+| Channel | Vault secret |
+| --- | --- |
+| raffle-results | ipon_discord_draw |
+| savings | ipon_discord_save |
+| reminders | ipon_discord_reminders |
+| achievements | ipon_discord_achievements |
+
+Set `ipon_discord_group_code` to the Vietnam 2027 invite code from IPON’s Group tab. The optional `ipon_discord_webhook` is a fallback for unconfigured routes. Event-specific secrets take priority over shared channels.
+
+Run `supabase/migrations/202612290004_discord_embeds.sql` in Supabase SQL Editor after migrations 001 and 002. It replaces 003 if present. Sunday draw and Friday pending reminders run at 9 AM Manila time for weeks 1–52 when there is outstanding activity. Milestones occur every ₱10,000. Completion requires all members to finish. Existing events are not replayed.
+
+Check that all six rows show true for both group_found and webhook_format_ok. This checks configuration without contacting Discord. For separate channels per event, use these overrides.
+
+| Secret | Notification |
+| --- | --- |
+| ipon_discord_draw | Raffle result |
+| ipon_discord_save | Savings confirmation |
+| ipon_discord_sunday | Sunday draw reminder |
+| ipon_discord_pending | Friday pending reminder |
+| ipon_discord_milestone | Group milestone |
+| ipon_discord_complete | Group completion |
+
+To disable all notifications, remove the group code secret. The queue records attempts, not delivery guarantees. Check request IDs in ipon.discord_events against net._http_response for delivery failures. Failed deliveries are not automatically retried.
+
+## Trip and savings upgrade
+
+Run `supabase/migrations/202612290005_features.sql` once in Supabase SQL Editor after the Discord setup. Existing groups and draws stay intact. Apply 005 again if reinstalling the older Discord migration. Refresh IPON after running it.
+
+- Set the departure date and manage accounts under **Admin · Trip & members**. Pausing preserves the member, existing deposits and share of the goal. Restoring access reapproves the email.
+- Record extras in **Home → My savings**. Extras count in balances and monthly charts. The raffle progress bar, Discord milestones, streaks and completion track the original 52 tickets.
+- Under a member, correct an accidental save by returning the ticket to pending. Void incorrect extras and record a replacement. Both reversals require a reason. The administrator can inspect the correction log.
+- Enter a consenting member's numeric Discord user ID to enable Friday mentions for pending tickets. Clear the field to opt out. Only active members are eligible, with up to 80 mentions per reminder.
+- Password recovery uses the current app origin. Allow the live origin with a trailing slash and any development origins you use under Supabase Auth redirect URLs. Confirm the recovery email template uses the confirmation link.
+
+## Local verification
 
 `npm test` runs the migration against in-memory PostgreSQL via PGlite with simulated Supabase identities. Hosted email delivery, Auth and PostgREST require a configured project for end-to-end testing.

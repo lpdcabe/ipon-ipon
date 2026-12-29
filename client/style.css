@@ -130,3 +130,40 @@ nav { grid-template-columns:repeat(5,1fr); flex-basis:clamp(410px,48vw,550px) }
   .tools { font-size:12px }
   .tools .copy { font-size:13px }
 }
+header { flex-wrap:wrap }
+.theme { font-size:21px; line-height:1 }
+.manage { padding:4px 18px; margin-bottom:var(--gap); border-radius:16px; box-shadow:3px 3px var(--ink) }
+.manage > details { border:0; padding:12px 0 }
+.manage form { margin-bottom:16px }
+.manage select { width:100%; display:block; margin-top:6px; font-size:16px }
+.manage button { max-width:340px }
+.extra { margin-top:10px; border-color:#231e4055; padding-bottom:0 }
+.extra summary { padding:4px 0 }
+.extra label { margin:10px 0 }
+.trip { display:flex; flex-wrap:wrap; gap:8px; justify-content:space-between; background:#ffda5e; color:#231e40; padding:14px 20px; border:2px solid #231e40; border-radius:16px; margin-bottom:20px }
+.insights { margin-top:var(--gap) }
+.bar { display:grid; grid-template-columns:auto minmax(30px,1fr) auto; align-items:center; gap:12px; font-size:14px; margin-top:10px }
+.bar progress { accent-color:#8255e7 }
+.badges { display:flex; flex-wrap:wrap; gap:8px; padding-top:10px }
+.badges span { font-size:13px; border:1px dashed currentColor; padding:8px 12px; border-radius:18px }
+.badges .won { background:#ffda5e; color:#231e40; border-style:solid }
+[data-theme=dark] { color-scheme:dark }
+[data-theme=dark] body { background:#141223; color:#f6f3ff }
+[data-theme=dark] :is(article,dialog,.grid div) { background:#26233b; border-color:#615c80; box-shadow:3px 4px #090615 }
+[data-theme=dark] :is(input,select) { background:#17142a; color:#faf8ff; border-color:#827798 }
+[data-theme=dark] button { background:#c3aeff; color:#231e40 }
+[data-theme=dark] .plain { color:#eee8ff; background:transparent; border-color:transparent }
+[data-theme=dark] .hero { background:#473871 }
+[data-theme=dark] .hero button { background:#ffda5e }
+[data-theme=dark] .mint,[data-theme=dark] [data-status=Saved],[data-theme=dark] [data-status=Late] { background:#164c46 }
+[data-theme=dark] .yellow,[data-theme=dark] [data-status=Pending] { background:#ffda5e; color:#231e40 }
+[data-theme=dark] .calendar [data-status=Locked] { color:#bbb4cd }
+[data-theme=dark] .calendar [data-status=Ready] { background:#584195 }
+[data-theme=dark] .prize { color:#231e40 }
+[data-theme=dark] progress { accent-color:#bc9aff }
+@media(max-width:440px) {
+  .tools { gap:0 }
+  .tools .copy { font-size:13px; padding-inline:4px }
+  .tools .theme { font-size:19px }
+  header { gap:4px }
+}
