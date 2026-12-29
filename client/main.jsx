@@ -1,7 +1,10 @@
-﻿import React,{useState,useEffect,useRef} from 'react'
+import React,{useState,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
 import {createClient} from '@supabase/supabase-js'
 import machine from './machine.svg?raw'
+import {Raffle,Sound,startDraw,drawDuration} from './Raffle.jsx'
+import {Install} from './Install.jsx'
+import {schedule} from './calendar.js'
 import './style.css'
 
 const peso=n=>'₱'+n.toLocaleString('en-US')
@@ -61,24 +64,36 @@ function Dashboard({state,run,busy}){
   const [page,show]=useState('Home')
   const {u,g,members,week}=state
   const ds=members.find(m=>m.id===u.id).draws
+  const {weeks,current,best}=schedule(g.starts,ds,week)
   const due=ds.filter(d=>!d.saved),left=week-ds.length,total=saved(ds)
   const invite=<p>Invite code <strong>{g.code}</strong></p>
   const save=ticket=>run('save',{ticket})
   const next=Date.parse(g.starts+'T00:00:00+08:00')+week*604800000
   return <>
-    <small>{g.starts?'WEEK '+week+' / 52':'WAITING FOR MEMBERS'} · {u.name}</small>
-    <h2>{g.title}</h2>
-    <nav>{['Home','Tickets','History','Group'].map(t=><button key={t} className={page===t?'':'plain'} onClick={()=>show(t)}>{t}</button>)}</nav>
-    {page==='Home'&&<section>
-      <article className={'hero '+(busy==='draw'?'spin':'')}><Machine/>
+    <div className="dashboard-head">
+      <div><small>{g.starts?'WEEK '+week+' / 52':'WAITING FOR MEMBERS'} · {u.name}</small>
+        <h2>{g.title}</h2></div>
+      <nav aria-label="Challenge">{['Home','Tickets','Calendar','History','Group'].map(t=><button key={t} aria-current={page===t?'page':undefined} className={page===t?'':'plain'} onClick={()=>show(t)}>{t}</button>)}</nav>
+    </div>
+    {page==='Home'&&<section className="dashboard">
+      <article className="hero"><Machine/>
         <h2>{left?left+' draw'+(left===1?'':'s')+' ready':!g.starts?'Invite a friend':week===52?'All tickets drawn':'Next draw · '+date(next)}</h2>
         {left>0?<button disabled={!!busy} onClick={()=>run('draw',{ticket:ds.length+1})}>Draw week {ds.length+1} ✦</button>:!g.starts&&invite}
         <p>Unlocks Sundays at midnight · Manila time</p>
       </article>
       <div><article className="mint"><small>MY SAVINGS</small><h1>{peso(total)}</h1>
-        <Progress total={total}/><strong>{total===27560?'Challenge complete!':(52-ds.length)+' tickets left'}</strong></article>
+        <Progress total={total}/><strong>{total===27560?'Challenge complete!':(52-ds.length)+' tickets left'}</strong><p>?? {current} week streak ? Best {best}</p></article>
         <article><h3>To save · {peso(sum(due))}</h3>{due.length?<History draws={due} save={save}/>:<p>No outstanding amounts.</p>}</article></div>
     </section>}
+    {page==='Calendar'&&<article><h2>Savings calendar</h2>
+      <strong>?? {current} week streak ? Best {best}</strong>
+      <p>Save before the following Sunday in Manila to continue your streak. Late deposits still count toward your goal.</p>
+      {!g.starts?<p>Dates appear when a second member joins.</p>:
+        <div className="grid calendar">{weeks.map(w=><div key={w.no} data-status={w.status} aria-current={w.no===week?'date':undefined}>
+          <small>WEEK {w.no}</small><br/>{date(w.time)}<br/>
+          {w.amount?peso(w.amount):'?'}<br/><strong>{w.status}</strong>
+        </div>)}</div>}
+    </article>}
     {page==='History'&&<article><h2>My history</h2><History draws={ds} save={save}/></article>}
     {page==='Tickets'&&<article><h2>My 52 tickets</h2><p>White · Available / Yellow · Pending / Green · Saved</p>
       <div className="grid">{Array.from({length:52},(_,i)=>{
@@ -97,6 +112,7 @@ function Admin({emails,run,busy}){
   const [email,setEmail]=useState('')
   return <article className="admin"><details>
     <summary>Admin · Manage access ({emails.length})</summary>
+    <button className="preview" disabled={!!busy} onClick={()=>run('preview')}>?? Preview raffle</button>
     <p>Approved users sign up with their own password. Adding an email does not send a message or join a group.</p>
     <form onSubmit={async e=>{
       e.preventDefault()
@@ -115,38 +131,46 @@ function Admin({emails,run,busy}){
 }
 function Account({id}){
   const [state,set]=useState(null),[busy,mark]=useState(''),[error,warn]=useState(''),[result,reveal]=useState(null)
-  const lock=useRef(false),modal=useRef(null)
+  const lock=useRef(false),showing=useRef(false)
+  function close(){showing.current=false;reveal(null)}
   async function run(op='state',payload={}){
     if(lock.current)return
     lock.current=true
     mark(op)
+    const rolling=op==='preview'||op==='draw'
     try{
+      const started=rolling?startDraw():0
+      if(rolling){
+        showing.current=true
+        reveal({preview:op==='preview',week:payload.ticket})
+      }
+      if(op==='preview'){
+        await new Promise(done=>setTimeout(done,drawDuration()))
+        reveal({preview:true,amount:20*(1+Math.floor(Math.random()*52))})
+        return true
+      }
       const token=auth?(await auth.getSession()).data.session?.access_token:id
       const response=await fetch('/api/'+op,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(payload)})
       const data=await response.json()
       if(!response.ok)throw Error(data.error||'Please sign in again.')
       if(op==='draw'){
-        await new Promise(done=>setTimeout(done,1200))
+        await new Promise(done=>setTimeout(done,Math.max(0,started+drawDuration()-performance.now())))
         reveal(data.members.find(m=>m.id===id).draws.at(-1))
-        modal.current?.showModal()
+
       }
       set(data);warn('');return true
-    }catch(e){warn(e.message)}finally{lock.current=false;mark('')}
+    }catch(e){if(rolling)close();warn(e.message)}finally{lock.current=false;mark('')}
   }
   useEffect(()=>{
     run()
-    const timer=setInterval(()=>{if(!document.hidden&&!modal.current?.open)run()},30000)
+    const timer=setInterval(()=>{if(!document.hidden&&!showing.current)run()},30000)
     return ()=>clearInterval(timer)
   },[])
   return <>
     {error&&<p role="alert">{error} <button className="copy" onClick={()=>run()}>Refresh</button></p>}
     {state?.adminEmails&&<Admin emails={state.adminEmails} run={run} busy={busy}/>}
     {!state?busy&&'Loading…':state.g?<Dashboard state={state} run={run} busy={busy}/>:<Groups run={run}/>}
-    <dialog ref={modal}>{result&&<>
-      <small>✦ WEEK {result.week} ✦</small><h1>{peso(result.amount)}</h1><p>Set this amount aside in your own savings.</p>
-      <button onClick={()=>{modal.current.close();run('save',{ticket:result.week})}}>Mark as saved</button>
-      <button className="plain" onClick={()=>modal.current.close()}>Save later</button>
-    </>}</dialog>
+    {result&&<Raffle draw={result} close={close} save={()=>{close();run('save',{ticket:result.week})}}/>}
   </>
 }
 function App(){
@@ -157,9 +181,10 @@ function App(){
     return ()=>data.subscription.unsubscribe()
   },[])
   return <><header><strong><b>✳</b> ipon</strong>
+    <div className="tools"><Install/><Sound/>
     {config.users?<div>Demo · <select aria-label="Demo member" value={id} onChange={e=>setId(e.target.value)}>
       {config.users.map(u=><option key={u.id} value={u.id}>{u.name}</option>)}
-    </select></div>:id&&<button className="copy" onClick={()=>auth.signOut()}>Sign out</button>}</header>
+    </select></div>:id&&<button className="copy" onClick={()=>auth.signOut()}>Sign out</button>}</div></header>
     <main>{id?<Account key={id} id={id}/>:<Login/>}</main></>
 }
 createRoot(document.getElementById('root')).render(<App/>)

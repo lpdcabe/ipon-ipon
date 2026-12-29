@@ -1,0 +1,13 @@
+{
+  "name":"IPON Sunday Savings",
+  "short_name":"IPON",
+  "start_url":"/",
+  "display":"standalone",
+  "theme_color":"#231e40",
+  "background_color":"#faf8f1",
+  "icons":[
+    {"src":"/ipon-192.png","sizes":"192x192","type":"image/png"},
+    {"src":"/ipon-512.png","sizes":"512x512","type":"image/png"},
+    {"src":"/ipon-512.png","sizes":"512x512","type":"image/png","purpose":"maskable"}
+  ]
+}
