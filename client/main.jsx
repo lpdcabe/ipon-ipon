@@ -224,7 +224,20 @@ function Account({id}){
   return <>
     {error&&<p role="alert">{error} <button className="copy" onClick={()=>run()}>Refresh</button></p>}
     {state?.adminEmails&&<Admin emails={state.adminEmails} run={run} busy={busy}/>}
-    {state?.adminEmails&&state.g&&!state.features&&<p>Admin setup ? Run migration 005 in Supabase to enable extra deposits, member controls and trip settings.</p>}
+    {state?.adminEmails&&state.g&&!state.features&&<aside className="setup-note">
+      <strong>Admin setup · Database update needed</strong>
+      <details>
+        <summary>What is this for?</summary>
+        <p>IPON hasn’t detected update 005 yet. You can still draw tickets and confirm weekly savings.</p>
+        <p>This update lets members record extra deposits. It also lets you correct deposits, pause or restore member access, set the trip date and link Discord IDs for reminders.</p>
+        <ol>
+          <li>Open <a href="https://github.com/lpdcabe/ipon-ipon/blob/main/supabase/migrations/202612290005_features.sql" target="_blank" rel="noopener noreferrer">update 005 on GitHub</a> and copy the full SQL file.</li>
+          <li>Paste it into a new query in the <a href={`https://supabase.com/dashboard/project/${new URL(config.url).hostname.split('.')[0]}/sql/new`} target="_blank" rel="noopener noreferrer">Supabase SQL Editor</a> for IPON and click <strong>Run</strong>.</li>
+          <li>After it succeeds, check again below. This notice disappears when IPON detects the update.</li>
+        </ol>
+        <button className="copy" disabled={!!busy} onClick={()=>run()}>Check again</button>
+      </details>
+    </aside>}
     {state?.directory&&<Management state={state} run={run} busy={busy}/>}
     {!state?busy&&'Loading…':state.g?<Dashboard state={state} run={run} busy={busy}/>:<Groups run={run}/>}
     {result&&<Raffle draw={result} close={close} save={()=>{close();run('save',{ticket:result.week})}}/>}
