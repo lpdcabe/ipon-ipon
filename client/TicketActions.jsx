@@ -4,6 +4,7 @@ export function TicketActions({draw,game}){
   const {state,run,busy,ds}=game
   if(state.rerollsLeft==null||draw.saved)return null
   const {u,members,swaps,rerollsLeft}=state
+  const myLimit=members.find(m=>m.id===u.id).firstFiveLimit
   const {week,amount}=draw
   const offer=swaps.find(s=>s.status==='pending'&&s.week===week)
   const incoming=offer?.recipient===u.id
@@ -12,6 +13,7 @@ export function TicketActions({draw,game}){
   const choices=members.flatMap(m=>{
     const ticket=m.draws.find(d=>d.week===week&&!d.saved)
     if(m.id===u.id||!ticket||ds.some(d=>d.amount===ticket.amount)||m.draws.some(d=>d.amount===amount))return []
+    if(week<=5&&(ticket.amount>myLimit||amount>m.firstFiveLimit))return []
     return [{...m,requested:ticket.amount}]
   })
   return <div className="exchange">

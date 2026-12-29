@@ -126,7 +126,8 @@ function History({draws,save,game}){
 function Dashboard({state,run,busy}){
   const [page,show]=useState('Home')
   const {u,g,members,week}=state
-  const ds=members.find(m=>m.id===u.id).draws
+  const me=members.find(m=>m.id===u.id)
+  const ds=me.draws
   const {weeks,current,best}=schedule(g.starts,ds,week,g.opens,state.available)
   const groupTickets=members.reduce((n,m)=>n+saved(m.draws),0)
   const groupExtras=sumMoney(state.extras||[])
@@ -147,6 +148,7 @@ function Dashboard({state,run,busy}){
     {page==='Home'&&<section className="dashboard">
       <article className="hero"><Machine/>
         <h2>{g.raffle_paused?'Raffle paused':left?left+' draw'+(left===1?'':'s')+' ready':!g.starts?'Invite a friend':ds.length===52?'All tickets drawn':'Next draw · '+drawTime(next,g.raffle_zone)}</h2>
+        {me.firstFiveLimit<1040&&ds.length<5&&<p>Weeks 1–5 · Your maximum draw is {peso(me.firstFiveLimit)}</p>}
         {left>0?<button disabled={!!busy} onClick={()=>run('draw',{ticket:ds.length+1})}>Draw week {ds.length+1} ✦</button>:!g.starts&&invite}
         <p>{g.raffle_paused?'Existing deposits can still be saved.':timing(g)}{g.advance&&!g.raffle_paused?' · One week ahead allowed':''}</p>
       </article>
@@ -184,6 +186,7 @@ function Dashboard({state,run,busy}){
       <Progress total={groupTickets} max={members.length*27560}/>
       {week<52&&invite}
       {members.map(m=><details key={m.id}><summary>{m.name} · {peso(saved(m.draws))} saved · {m.draws.length} draws</summary>
+        {m.firstFiveLimit<1040&&<p>Weeks 1–5 · Draw limit {peso(m.firstFiveLimit)}</p>}
         {state.features&&<ExtrasList items={state.extras.filter(e=>e.uid===m.id)}/>}
         {m.draws.map(d=><p key={d.week}>Week {d.week} · {peso(d.amount)} · {d.saved?'Saved':'Pending'}</p>)}
       </details>)}</article>}
