@@ -126,6 +126,9 @@ function Dashboard({state,run,busy}){
   const {u,g,members,week}=state
   const ds=members.find(m=>m.id===u.id).draws
   const {weeks,current,best}=schedule(g.starts,ds,week)
+  const groupTickets=members.reduce((n,m)=>n+saved(m.draws),0)
+  const groupExtras=sumMoney(state.extras||[])
+  const groupTotal=groupTickets+groupExtras
   const extras=(state.extras||[]).filter(d=>d.uid===u.id)
   const due=ds.filter(d=>!d.saved),left=week-ds.length,total=saved(ds)
   const invite=<p>Invite code <strong>{g.code}</strong></p>
@@ -144,9 +147,17 @@ function Dashboard({state,run,busy}){
         {left>0?<button disabled={!!busy} onClick={()=>run('draw',{ticket:ds.length+1})}>Draw week {ds.length+1} ✦</button>:!g.starts&&invite}
         <p>Unlocks Sundays at midnight · Manila time</p>
       </article>
-      <div><article className="mint"><small>MY SAVINGS</small><h1>{peso(total+sumMoney(extras))}</h1>
-        {state.features&&<p>Tickets {peso(total)} ? Extras {peso(sumMoney(extras))}</p>}
-        <Progress total={total}/><strong>{total===27560?'Challenge complete!':(52-ds.length)+' tickets left'}</strong><p>🔥 {current} week streak · Best {best}</p>{state.features&&<Extra run={run} busy={busy}/>}</article>
+      <div><article className="mint">
+        <div className="balances">
+          <div><small>MY SAVINGS</small><h1>{peso(total+sumMoney(extras))}</h1>
+            <Progress total={total}/>
+          </div>
+          <div><small>TOTAL GROUP SAVINGS</small><h2 aria-live="polite">{peso(groupTotal)}</h2>
+            <Progress total={groupTickets} max={members.length*27560}/>
+          </div>
+        </div>
+        {groupExtras>0&&<p>Extra deposits included: You {peso(sumMoney(extras))} / Group {peso(groupExtras)}</p>}
+        <strong>{total===27560?'Challenge complete!':(52-ds.length)+' tickets left'}</strong><p>🔥 {current} week streak · Best {best}</p>{state.features&&<Extra run={run} busy={busy}/>}</article>
         <article><h3>To save · {peso(sum(due))}</h3>{due.length?<History draws={due} save={save}/>:<p>No outstanding amounts.</p>}</article></div>
     </section>}
     {page==='Home'&&<Insights draws={ds} extras={extras} best={best}/>}
@@ -166,8 +177,8 @@ function Dashboard({state,run,busy}){
         return <div key={n} className={d?d.saved?'mint':'yellow':''}>{peso(n)}<br/>{d?'W'+d.week+(d.saved?' ✓':' …'):'—'}</div>
       })}</div></article>}
     {page==='Group'&&<article><h2>Group savings</h2>
-      {state.features&&<h3>{peso(members.reduce((n,m)=>n+saved(m.draws),0)+sumMoney(state.extras))} including {peso(sumMoney(state.extras))} extra</h3>}
-      <Progress total={members.reduce((n,m)=>n+saved(m.draws),0)} max={members.length*27560}/>
+      <h3>{peso(groupTotal)}{groupExtras>0&&' including '+peso(groupExtras)+' extra'}</h3>
+      <Progress total={groupTickets} max={members.length*27560}/>
       {week<52&&invite}
       {members.map(m=><details key={m.id}><summary>{m.name} · {peso(saved(m.draws))} saved · {m.draws.length} draws</summary>
         {state.features&&<ExtrasList items={state.extras.filter(e=>e.uid===m.id)}/>}

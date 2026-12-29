@@ -78,9 +78,9 @@ summary { cursor:pointer }
   article { border-radius:18px; box-shadow:3px 4px var(--ink) }
   .dashboard .hero { display:flex; padding:14px }
   .dashboard svg { width:clamp(112px,19vh,162px) }
-  .dashboard .mint { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center }
-  .mint strong { grid-area:1 / 2; font-size:13px }
-  .mint > :is(h1,progress,p) { grid-column:1 / -1 }
+  .dashboard .mint { gap:6px }
+  .mint strong { font-size:13px }
+
   .mint p { margin-bottom:0 }
   .admin { padding-inline:12px }
   .admin form { display:grid; grid-template-columns:minmax(0,1fr) }
@@ -173,3 +173,10 @@ button.google,[data-theme=dark] button.google { display:flex; align-items:center
 .sync { display:flex; gap:7px; align-items:center; justify-content:flex-end; font-size:13px; margin-bottom:12px }
 .sync::before { content:""; background:#d89319; width:8px; height:8px; border-radius:50% }
 .sync[data-live=true]::before { background:#159e74; box-shadow:0 0 0 3px #159e7422 }
+
+.balances { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr)); gap:16px; margin-bottom:14px }
+.balances > div { container-type:inline-size }
+.balances small { font-size:11px; letter-spacing:1px }
+.balances :is(h1,h2) { font-size:clamp(24px,17cqi,44px); font-variant-numeric:tabular-nums }
+.balances p { margin:4px 0 0; font-size:13px }
+.balances > div + div progress { accent-color:#8056ed }
