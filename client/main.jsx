@@ -230,7 +230,6 @@ function Dashboard({state,run,busy,result,close}){
       <Progress total={groupTickets} max={members.length*27560}/>
       {week<52&&invite}
       {members.map(m=><details key={m.id}><summary>{m.name} · {peso(saved(m.draws))} paid · {m.draws.length} draws</summary>
-        {m.firstFiveLimit<1040&&<p>Weeks 1–5 · Draw limit {peso(m.firstFiveLimit)}</p>}
         {state.features&&<ExtrasList items={state.extras.filter(e=>e.uid===m.id)}/>}
         {m.draws.map(d=>{
           const free=state.freeDraws?.find(r=>r.member_id===m.id&&r.week===d.week)
