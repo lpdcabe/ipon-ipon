@@ -39,6 +39,11 @@ test('Discord shares new screenshots only on confirmed submission and sends stat
   assert.equal(Buffer.from(await file.arrayBuffer()).toString('base64'),'/9j/AAAA')
   assert.doesNotMatch(opts.body.get('payload_json'),/PRIVATE123|base64/)
   assert.deepEqual(payload.allowed_mentions.parse,[])
+  const auto={...state,autoApproval:true,payments:[{...payment,status:'approved',automatic:true}]}
+  await alertReceipt(auto,entry,env)
+  const approved=send.mock.calls.at(-1).arguments[1].body
+  assert.equal(JSON.parse(approved.get('payload_json')).embeds[0].title,'Payment auto-approved')
+  assert.equal(approved.get('files[0]').name,'receipt.jpg')
   await alertReceipt(state,JSON.stringify({ref:payment.ref}),env)
   assert.equal(send.mock.calls.at(-1).arguments[1].body.has('files[0]'),false)
   state.u.id='admin'

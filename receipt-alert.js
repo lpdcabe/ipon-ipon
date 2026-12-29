@@ -4,7 +4,7 @@ export async function alertReceipt(state,entry,env=process.env,op='submit'){
   if(!group||state.g?.code!==group||!/^https:\/\/discord\.com\/api\/webhooks\/\d+\/[\w-]+$/.test(hook))return
   const input=JSON.parse(entry)
   if(op==='share'&&!state.adminEmails)return
-  const status=op==='share'?state.payments?.find(p=>p.id===input.id)?.status:{submit:'pending',approve:'approved',reject:'rejected'}[op]
+  const status=op==='share'?state.payments?.find(p=>p.id===input.id)?.status:{submit:state.autoApproval?'approved':'pending',approve:'approved',reject:'rejected'}[op]
   const payment=state.payments?.find(p=>p.status===status&&(op==='submit'
     ?p.payer===state.u.id&&p.ref===input.ref.toUpperCase().replace(/[ -]/g,'')
     :p.id===input.id))
@@ -14,7 +14,7 @@ export async function alertReceipt(state,entry,env=process.env,op='submit'){
   const name=member.name.replace(/[^\p{L}\p{M}\p{N} .'-]/gu,'').trim().slice(0,80)||'Member'
   const weeks=payment.items.map(i=>i.week).join(', ')
   const embed={
-    title:{pending:'Payment pending review',approved:'Payment approved',rejected:'Payment rejected'}[status],
+    title:payment.automatic?'Payment auto-approved':{pending:'Payment pending review',approved:'Payment approved',rejected:'Payment rejected'}[status],
     color:{pending:0xffca54,approved:0x26b580,rejected:0xe05c67}[status],
     fields:[
       {name:'Member',value:name,inline:true},

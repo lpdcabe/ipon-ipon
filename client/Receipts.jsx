@@ -68,7 +68,7 @@ export function Receipts({state,run,busy,client,initial,reviewId}){
     load(false)
     if(!ok||ok.failure){say(ok?.failure||'IPON is busy. Please try again in a moment.');return}
     setImage('');choose([])
-    say(ok==='direct'?'Submitted for review. The Discord alert may be delayed or missing.':'Submitted for review. Your savings will update after approval.')
+    say((state.autoApproval?'Auto-approved. Your savings have been updated.':'Submitted for review. Your savings will update after approval.')+(ok==='direct'?' Discord delivery is unconfirmed.':''))
   }
   const outstanding=tickets.reduce((n,d)=>n+d.amount,0)
   return <>
@@ -89,7 +89,7 @@ export function Receipts({state,run,busy,client,initial,reviewId}){
         {!payments?<p>{adminEmails?'Run migration 011 in Supabase to enable receipt review.':'Payment review is awaiting admin setup.'}</p>:
         !tickets.length?<p role="status">{message||"No unpaid tickets available. Check payment history for submissions under review."}</p>:
         <form onSubmit={submit}>
-          <p>Select tickets to pay. Saved means set aside. Only approved payments count toward confirmed savings.</p>
+          <p>{state.autoApproval?'Submit your receipt after transferring. IPON marks the selected tickets paid immediately without checking your bank account.':'Select tickets to pay. Saved means set aside. Only approved payments count toward confirmed savings.'}</p>
           {tickets.map(d=><label className="pick" key={d.week}>
             <input type="checkbox" checked={items.some(i=>i.week===d.week)} onChange={e=>choose(e.target.checked?[...items,d]:items.filter(i=>i.week!==d.week))}/>
             Week {d.week} · {money(d.amount)} · {d.set_aside?'Saved · Ready to pay':'Drawn'}
@@ -98,7 +98,7 @@ export function Receipts({state,run,busy,client,initial,reviewId}){
           <p><strong>Everyone in #payment-receipts on Discord can see your screenshot.</strong> Hide account numbers, phone numbers, references and balances before uploading. Keep the amount and date visible.</p>
           <label>Receipt screenshot<input disabled={disabled} type="file" accept="image/jpeg,image/png,image/webp" onChange={upload}/></label>
           {image&&<img src={image} alt="Receipt preview"/>}
-          <button disabled={disabled||!image||!(total>0)}>Submit for approval</button>
+          <button disabled={disabled||!image||!(total>0)}>{state.autoApproval?'Submit receipt and mark paid':'Submit for approval'}</button>
           <p role="status">{message}</p>
         </form>}
       </article>
@@ -109,7 +109,7 @@ export function Receipts({state,run,busy,client,initial,reviewId}){
       {payments.map(p=><div className="proof" key={p.id} id={'payment-'+p.id}>
         {p.id===reviewId&&<small>OPENED FROM DISCORD</small>}
         <div className="row"><strong>{members.find(m=>m.id===p.payer)?.name} · {money(p.total)}</strong>
-          <span data-result={p.status}>{p.status}</span></div>
+          <span data-result={p.status}>{p.automatic?'Auto-approved':p.status}</span></div>
         <p>{new Date(p.submitted).toLocaleString()}</p>
         <p>{[...p.items.map(i=>'Week '+i.week+' · '+money(i.amount)),...(p.extra?['Extra · '+money(p.extra)]:[])].join(' / ')}</p>
         {p.reason&&<p>{p.reason} — Correct the details and resubmit above.</p>}
