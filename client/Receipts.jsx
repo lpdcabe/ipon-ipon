@@ -68,9 +68,10 @@ export function Receipts({state,run,busy,client,initial,reviewId}){
       <h2>Payment review · {payments.filter(p=>p.status==='pending').length} pending</h2>
       {members.map(m=>{
         const due=unpaid(m).reduce((n,d)=>n+d.amount,0)
+        const ready=unpaid(m).filter(d=>d.set_aside).reduce((n,d)=>n+d.amount,0)
         const waiting=payments.filter(p=>p.payer===m.id&&p.status==='pending').reduce((n,p)=>n+p.total,0)
         const paid=m.draws.reduce((n,d)=>n+(d.saved?d.amount:0),0)+(state.extras||[]).filter(x=>x.uid===m.id).reduce((n,x)=>n+x.amount,0)
-        return <div className="row" key={m.id}><strong>{m.name}</strong><p>{money(due)} unpaid · {money(waiting)} pending · {money(paid)} saved</p></div>
+        return <div className="row" key={m.id}><strong>{m.name}</strong><p>{money(due-ready)} drawn · {money(ready)} saved · {money(waiting)} pending · {money(paid)} paid</p></div>
       })}
       {payments.some(p=>p.status==='pending')&&<a href="#reviews">Review submissions ↓</a>}
     </article>}
@@ -80,10 +81,10 @@ export function Receipts({state,run,busy,client,initial,reviewId}){
         {!payments?<p>{adminEmails?'Run migration 011 in Supabase to enable receipt review.':'Payment review is awaiting admin setup.'}</p>:
         !tickets.length?<p role="status">{message||"No unpaid tickets available. Check payment history for submissions under review."}</p>:
         <form onSubmit={submit}>
-          <p>Select tickets before transferring. Tickets under review are excluded.</p>
+          <p>Select tickets to pay. Saved means set aside. Only approved payments count toward confirmed savings.</p>
           {tickets.map(d=><label className="pick" key={d.week}>
             <input type="checkbox" checked={items.some(i=>i.week===d.week)} onChange={e=>choose(e.target.checked?[...items,d]:items.filter(i=>i.week!==d.week))}/>
-            Week {d.week} · {money(d.amount)}
+            Week {d.week} · {money(d.amount)} · {d.set_aside?'Saved · Ready to pay':'Drawn'}
           </label>)}
           <h3 aria-live="polite">Transfer total · {money(total)}</h3>
           <label>Receipt screenshot<input disabled={disabled} type="file" accept="image/jpeg,image/png,image/webp" onChange={upload}/></label>

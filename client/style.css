@@ -103,7 +103,7 @@ nav { grid-template-columns:repeat(5,1fr); flex-basis:clamp(410px,48vw,550px) }
 .calendar [data-status=Locked] { background:#f6f5fa; color:#595675; border-color:#dedbea }
 .calendar [data-status=Ready] { background:#c3aeff }
 .calendar [data-status=Pending] { background:#ffda5e }
-.calendar [data-status=Saved],.calendar [data-status=Late] { background:#a5edce }
+.calendar [data-status=Paid],.calendar [data-status=Late] { background:#a5edce }
 .calendar [aria-current] { outline:3px solid #8056ed; outline-offset:2px }
 .raffle { overflow:hidden auto; max-height:92dvh; background:#faf8f1 }
 .raffle .machine { margin:12px auto }
@@ -155,7 +155,7 @@ header { flex-wrap:wrap }
 [data-theme=dark] .plain { color:#eee8ff; background:transparent; border-color:transparent }
 [data-theme=dark] .hero { background:#473871 }
 [data-theme=dark] .hero button { background:#ffda5e }
-[data-theme=dark] .mint,[data-theme=dark] [data-status=Saved],[data-theme=dark] [data-status=Late] { background:#164c46 }
+[data-theme=dark] .mint,[data-theme=dark] [data-status=Paid],[data-theme=dark] [data-status=Late] { background:#164c46 }
 [data-theme=dark] .yellow,[data-theme=dark] [data-status=Pending] { background:#ffda5e; color:#231e40 }
 [data-theme=dark] .calendar [data-status=Locked] { color:#bbb4cd }
 [data-theme=dark] .calendar [data-status=Ready] { background:#584195 }
@@ -239,3 +239,4 @@ nav[aria-label="Challenge"] { grid-template-columns:repeat(6,minmax(0,1fr)); fle
 .ledger .row { flex-wrap:wrap; gap:4px }
 .pay-flow input[type=file] { font-size:14px; padding:10px }
 .pay-flow form img { max-height:300px; object-fit:contain }
+.ticket-pay { display:flex; gap:6px; flex-wrap:wrap; max-width:215px }

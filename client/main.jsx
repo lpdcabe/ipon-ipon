@@ -124,8 +124,11 @@ function Progress({total,max=27560}){
 }
 function History({draws,save,game}){
   return draws.length?[...draws].reverse().map(d=><div key={d.week} className="weekly-ticket"><div className="row">
-    <div>Week {d.week} · {peso(d.amount)}<p>{d.saved?'Saved '+date(d.saved):'Drawn '+date(d.drawn)}</p></div>
-    {d.saved?'✓ Saved':reviewing(game.state,game.state.u.id,d.week)?'Under review':<button disabled={Boolean(game.busy)} onClick={()=>save(d)}>Pay ticket</button>}
+    <div>Week {d.week} · {peso(d.amount)}<p>{d.saved?'Paid '+date(d.saved):d.set_aside?'Saved '+date(d.set_aside):'Drawn '+date(d.drawn)}</p></div>
+    {d.saved?'Paid':reviewing(game.state,game.state.u.id,d.week)?'Pending review':<div className="ticket-pay">
+      {game.state.asideEnabled&&!d.set_aside&&<button className="plain" disabled={game.busy} onClick={()=>game.run('aside',{ticket:d.week,entry:String(d.amount)})}>Mark as saved</button>}
+      <button disabled={game.busy} onClick={()=>save(d)}>Pay ticket</button>
+    </div>}
   </div><TicketActions draw={d} game={game}/></div>):<p>No draws yet.</p>
 }
 const tabs=['Home','Tickets','Calendar','History','Group','Pay Here']
@@ -194,29 +197,30 @@ function Dashboard({state,run,busy,result,close}){
       </article>
       <div><article className="mint">
         <div className="balances">
-          <div><small>MY SAVINGS</small><h1>{peso(total+sumMoney(extras))}</h1>
+          <div><small>MY CONFIRMED SAVINGS</small><h1>{peso(total+sumMoney(extras))}</h1>
             <Progress total={total}/>
           </div>
-          <div><small>TOTAL GROUP SAVINGS</small><h2 aria-live="polite">{peso(groupTotal)}</h2>
+          <div><small>CONFIRMED GROUP SAVINGS</small><h2 aria-live="polite">{peso(groupTotal)}</h2>
             <Progress total={groupTickets} max={members.length*27560}/>
           </div>
         </div>
+        {state.asideEnabled&&<p>Saved and ready to pay · {peso(sum(due.filter(d=>d.set_aside&&!reviewing(state,u.id,d.week))))}</p>}
         {groupExtras>0&&<p>Extra deposits included: You {peso(sumMoney(extras))} / Group {peso(groupExtras)}</p>}
         <strong>{total===27560?'Challenge complete!':(52-ds.length)+' tickets left'}</strong><p>🔥 {current} week streak · Best {best}</p></article>
-        <article><h3>To save · {peso(sum(due.filter(d=>!reviewing(state,u.id,d.week))))}</h3>{state.rerollsLeft!=null&&<p>{state.rerollsLeft} of 2 rerolls left. Resets on the first of each month in Manila. Swaps are free.</p>}{due.length?<History game={game} draws={due} save={save}/>:<p>No outstanding amounts.</p>}</article></div>
+        <article><h3>To pay · {peso(sum(due.filter(d=>!reviewing(state,u.id,d.week))))}</h3>{state.rerollsLeft!=null&&<p>{state.rerollsLeft} of 2 rerolls left. Resets on the first of each month in Manila. Swaps are free.</p>}{due.length?<History game={game} draws={due} save={save}/>:<p>No outstanding amounts.</p>}</article></div>
     </section>}
     {page==='Home'&&<Insights draws={ds} extras={extras} best={best}/>}
     {page==='Calendar'&&<article><h2>Savings calendar</h2>
       <strong>🔥 {current} week streak · Best {best}</strong>
-      <p>Save before the next scheduled draw to continue your streak. Late deposits still count toward your goal.</p>
+      <p>Mark a ticket saved or pay before the next draw to continue your streak. Late deposits still count toward your goal.</p>
       {!g.starts?<p>Dates appear when a second member joins.</p>:
         <div className="grid calendar">{weeks.map(w=><div key={w.no} data-status={w.status} aria-current={w.no===week?'date':undefined}>
           <small>WEEK {w.no}</small><br/>{drawTime(w.time,g.raffle_zone)}<br/>
-          {w.amount?peso(w.amount):'?'}<br/><strong>{w.status}</strong>
+          {w.amount?peso(w.amount):'?'}<br/><strong>{reviewing(state,u.id,w.no)?'Pending review':w.status}</strong>
         </div>)}</div>}
     </article>}
     {page==='History'&&<article><h2>My history</h2><Changes state={state}/><ExtrasList items={extras}/><h3>Weekly tickets</h3><History game={game} draws={ds} save={save}/></article>}
-    {page==='Tickets'&&<article><h2>My 52 tickets</h2><p>White · Available / Yellow · Pending / Green · Saved</p>
+    {page==='Tickets'&&<article><h2>My 52 tickets</h2><p>White · Available / Yellow · Unpaid / Green · Paid</p>
       <div className="grid">{Array.from({length:52},(_,i)=>{
         const n=(i+1)*20,d=ds.find(x=>x.amount===n)
         return <div key={n} className={d?d.saved?'mint':'yellow':''}>{peso(n)}<br/>{d?'W'+d.week+(d.saved?' ✓':' …'):'—'}</div>
@@ -225,13 +229,13 @@ function Dashboard({state,run,busy,result,close}){
       <h3>{peso(groupTotal)}{groupExtras>0&&' including '+peso(groupExtras)+' extra'}</h3>
       <Progress total={groupTickets} max={members.length*27560}/>
       {week<52&&invite}
-      {members.map(m=><details key={m.id}><summary>{m.name} · {peso(saved(m.draws))} saved · {m.draws.length} draws</summary>
+      {members.map(m=><details key={m.id}><summary>{m.name} · {peso(saved(m.draws))} paid · {m.draws.length} draws</summary>
         {m.firstFiveLimit<1040&&<p>Weeks 1–5 · Draw limit {peso(m.firstFiveLimit)}</p>}
         {state.features&&<ExtrasList items={state.extras.filter(e=>e.uid===m.id)}/>}
         {m.draws.map(d=>{
           const free=state.freeDraws?.find(r=>r.member_id===m.id&&r.week===d.week)
           return <div className="row" key={d.week}>
-            <div>Week {d.week} · {peso(d.amount)} · {d.saved?'Saved':reviewing(state,m.id,d.week)?'Under review':'Unpaid'}
+            <div>Week {d.week} · {peso(d.amount)} · {d.saved?'Paid':reviewing(state,m.id,d.week)?'Pending review':d.set_aside?'Saved · Ready to pay':'Drawn'}
               {free&&<p>Free reroll · {peso(free.previous)} → {peso(free.replacement)}</p>}
             </div>
             {state.adminEmails&&state.freeDraws&&!free&&!reviewing(state,m.id,d.week)&&!d.saved&&m.draws.length<52&&

@@ -29,7 +29,7 @@ app.post('/api/:op',async(req,res)=>{
   let {entry=null,ticket=null}=req.body||{}
   const action=req.body?.action
   if(op==='payment'?!['read','publish','clear'].includes(action):!['state','create','join','draw','allow','remove','correct','departure','pause','restore','discord',
-    'reroll','offer','accept','decline','cancel','schedule','free','submit','approve','reject','receipt'].includes(op) ||
+    'reroll','offer','accept','decline','cancel','schedule','free','aside','submit','approve','reject','receipt'].includes(op) ||
     (entry!==null && typeof entry!=='string') ||
     (ticket!==null && !Number.isInteger(ticket))) return res.sendStatus(400)
   if(op==='payment'&&entry!==null&&typeof entry!=='string')return res.sendStatus(400)
