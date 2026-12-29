@@ -148,6 +148,23 @@ test('Free redraws, regular rerolls, accepted swaps and one-time Discord catch-u
     image:'data:image/jpeg;base64,'+Buffer.from([255,216,255,...Array(120).fill(1),255,217]).toString('base64')})
   assert.equal((await reminders()).length,2)
   assert.equal((await reminders())[1].content,'<@222222222222222222>')
+  await migrate('16_weekly_recap')
+  await migrate('16_weekly_recap')
+  const recaps=async()=> (await db.query("select payload->'embeds'->0 as card from net.messages where destination like '%/mock' and payload->'embeds'->0->>'title' like '%Raffle results - %'")).rows
+  assert.equal((await recaps()).length,0)
+  const first=await call(a,'draw',null,4)
+  const amount=first.members.find(m=>m.id===a).draws[3].amount
+  await free(a,a,amount,4)
+  assert.equal((await recaps()).length,0)
+  const last=await call(b,'draw',null,4)
+  const expected=last.members.reduce((sum,m)=>sum+m.draws[3].amount,0)
+  const [{card}]=await recaps()
+  assert.equal(card.title,'Week 4 | Raffle results - 2 of 2')
+  assert.equal(card.fields[0].value,'₱'+expected.toLocaleString('en-US'))
+  assert.match(card.description,/Alex .*free reroll/)
+  assert.match(card.description,/anne/)
+  await free(a,b,last.members.find(m=>m.id===b).draws[3].amount,4)
+  assert.equal((await recaps()).length,1)
 })
 
 test('Payment QR is scoped to the group and only admins can publish or remove it',async t=>{
