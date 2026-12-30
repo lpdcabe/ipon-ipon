@@ -2,9 +2,14 @@ import {verify} from 'node:crypto'
 import {waitUntil} from '@vercel/functions'
 import {createClient} from '@supabase/supabase-js'
 import {notifyMembers} from './realtime.js'
+import {dashboard,panelResponse} from './discord-panel.js'
 
 const week={name:'week',type:4,description:'Week of the unpaid ticket',required:true,min_value:1,max_value:52}
 export const commands=[
+  ['dashboard','Open your IPON controls and group progress'],
+  ['status','See this week’s draws and payments'],
+  ['profile','Check your tickets, savings and achievements'],
+  ['help','Show the IPON command guide'],
   ['balance','Check your savings and outstanding tickets'],
   ['group','See group savings and goal'],
   ['unpaid','List members with outstanding tickets'],
@@ -23,25 +28,52 @@ export function verified(raw,time,signature,key){
   return verify(null,Buffer.concat([Buffer.from(time),raw]),{key:der,type:'spki',format:'der'},Buffer.from(signature,'hex'))
 }
 
+export async function updateBoard(env=process.env){
+  if(!env.DISCORD_BOT_TOKEN||!env.SUPABASE_SERVICE_ROLE_KEY)return
+  try{
+    const client=createClient(env.SUPABASE_URL,env.SUPABASE_SERVICE_ROLE_KEY,{auth:{persistSession:false,autoRefreshToken:false}})
+    const {data,error}=await client.rpc('ipon_board',{})
+    if(error)throw error
+    if(!data)return
+    if(![data.channel,data.message].every(id=>/^\d{17,20}$/.test(id)))return
+    const r=await fetch('https://discord.com/api/v10/channels/'+data.channel+'/messages/'+data.message,{
+      method:'PATCH',headers:{Authorization:'Bot '+env.DISCORD_BOT_TOKEN,'Content-Type':'application/json'},
+      body:JSON.stringify({...dashboard(data.stats,true),allowed_mentions:{parse:[]}}),signal:AbortSignal.timeout(4500)})
+    if(!r.ok)console.warn('Board refresh failed',r.status)
+  }catch{console.warn('Board update unavailable')}
+}
+
 async function respond(event,env){
-  const option=name=>event.data.options?.find(x=>x.name===name)?.value
   const client=createClient(env.SUPABASE_URL,env.SUPABASE_SERVICE_ROLE_KEY,{
     auth:{persistSession:false,autoRefreshToken:false}
   })
   const fallback='Could not confirm this command. Check IPON before trying again.'
-  let content=fallback
-  let data
+  const base='https://discord.com/api/v10/webhooks/'+event.application_id+'/'+encodeURIComponent(event.token)
+  const send=(url,method,body)=>fetch(url,{method,headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({...body,allowed_mentions:{parse:[]}})})
+  const refresh=event.data.custom_id==='ipon:refresh'
+  let response={content:fallback}
   try{
-    const result=await client.rpc('ipon_command',{actor:event.member.user.id,interaction:event.id,
-      command_name:event.data.name,ticket:option('week')??null,partner:option('member')??null})
-    data=result.data
-    content=result.error?.code==='P0001'?result.error.message:data?.reply||fallback
+    response=await panelResponse(event,client)
   }catch{console.warn('Discord command unavailable')}
-  const endpoint='https://discord.com/api/v10/webhooks/'+event.application_id+'/'+encodeURIComponent(event.token)+'/messages/@original'
-  const reply=fetch(endpoint,{method:'PATCH',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({content:content.slice(0,2000),allowed_mentions:{parse:[]}})})
+  const {signal,publish,...body}=response
+  body.content=body.content.slice(0,2000)
+  if(event.data.custom_id==='ipon:publish'){
+    if(publish){
+      const posted=await send(base+'?wait=true','POST',publish)
+      if(!posted.ok)body.content='Could not publish in this channel.'
+      else{
+        const message=await posted.json()
+        const {error}=await client.rpc('ipon_board',{publisher:event.member.user.id,channel:message.channel_id,message:message.id})
+        if(error||!env.DISCORD_BOT_TOKEN)body.content+=' Use Refresh to update totals.'
+      }
+    }
+    return send(base,'POST',{...body,flags:64})
+  }
+  if(refresh&&!body.embeds)return send(base,'POST',{...body,flags:64})
+  const reply=send(base+'/messages/@original','PATCH',body)
     .then(r=>{if(!r.ok)console.warn('Discord reply failed',r.status)})
-  await Promise.all([reply,data?.members&&notifyMembers(data,env.SUPABASE_URL,env.SUPABASE_PUBLISHABLE_KEY)])
+  await Promise.allSettled([reply,signal&&notifyMembers(signal,env.SUPABASE_URL,env.SUPABASE_PUBLISHABLE_KEY),signal&&updateBoard(env)])
 }
 
 export function interactions(req,res){
@@ -50,10 +82,11 @@ export function interactions(req,res){
     return res.sendStatus(401)
   const event=JSON.parse(req.body.toString('utf8'))
   if(event.type===1)return res.json({type:1})
-  if(event.type!==2||!env.DISCORD_GUILD_ID||event.guild_id!==env.DISCORD_GUILD_ID||
-    event.application_id!==env.DISCORD_APPLICATION_ID||!event.member?.user?.id||
-    !commands.some(c=>c.name===event.data?.name))return res.sendStatus(403)
+  const valid=event.type===2?commands.some(c=>c.name===event.data?.name):
+    event.type===3&&/^ipon:(dashboard|refresh|publish|profile|status|draw|reroll|swap|leaderboard|help|choose|confirmdraw|confirmreroll|offer)(:|$)/.test(event.data?.custom_id)
+  if(!valid||!env.DISCORD_GUILD_ID||event.guild_id!==env.DISCORD_GUILD_ID||
+    event.application_id!==env.DISCORD_APPLICATION_ID||!event.member?.user?.id)return res.sendStatus(403)
   if(!env.SUPABASE_SERVICE_ROLE_KEY)return res.json({type:4,data:{flags:64,content:'IPON commands are not configured yet.'}})
   waitUntil(respond(event,env).catch(()=>console.warn('Discord response or live refresh unavailable')))
-  return res.json({type:5,data:{flags:64}})
+  return res.json(['ipon:refresh','ipon:publish'].includes(event.data.custom_id)?{type:6}:{type:5,data:{flags:64}})
 }

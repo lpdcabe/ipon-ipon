@@ -1,6 +1,7 @@
 import {createHash} from 'node:crypto'
 import express from 'express'
-import {interactions} from '../discord.js'
+import {interactions,updateBoard} from '../discord.js'
+import {waitUntil} from '@vercel/functions'
 import {notifyMembers} from '../realtime.js'
 import {alertReceipt} from '../receipt-alert.js'
 import {createClient} from '@supabase/supabase-js'
@@ -81,6 +82,7 @@ app.post('/api/:op',async(req,res)=>{
       catch{data.discordSent=false;console.warn('Receipt saved but Discord notification failed.')}
     }
     if(op!=='state'&&op!=='payment'&&op!=='receipt'){
+      if(process.env.DISCORD_BOT_TOKEN)waitUntil(updateBoard())
       try{await notifyMembers(data,url,key)}
       catch{console.warn('Refresh signal unavailable. Clients will sync on their next check.')}
     }

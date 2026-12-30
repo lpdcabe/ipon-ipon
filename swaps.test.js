@@ -185,6 +185,18 @@ test('Free redraws, regular rerolls, accepted swaps and one-time Discord catch-u
       select coalesce(nullif(current_setting('request.jwt.claim.sub',true),''),current_setting('ipon.user_id',true))::uuid
     $$;`)
   for(const name of ['19_community','20_discord_commands','19_community','20_discord_commands'])await migrate(name)
+  await migrate('21_discord_dashboard')
+  await migrate('21_discord_dashboard')
+  const panel=async(action,actor='111111111111111111',week=null,amount=null)=>(await db.query(
+    "select public.ipon_panel($1,$2,'panel-test',$3,$4) data",[actor,action,week,amount])).rows[0].data
+  await assert.rejects(panel('publish','222222222222222222'),/admin/)
+  assert.equal((await panel('publish')).roster,2)
+  await db.exec("select public.ipon_board('111111111111111111','123456789012345678','234567890123456789')")
+  const board=(await db.query('select public.ipon_board() as data')).rows[0].data
+  assert.equal(board.stats.roster,2)
+  assert.ok(!('reply' in board.stats))
+  assert.ok((await panel('profile')).reply.includes('saved'))
+  assert.equal((await panel('status')).week,5)
   assert.equal((await call(a,'state')).badges.length,10)
   const cmd=async(name,actor='111111111111111111',id=name,week=5)=>(
     await db.query("select public.ipon_command($1,$2,$3,$4,'222222222222222222') data",[actor,id,name,week])).rows[0].data.reply
@@ -192,6 +204,9 @@ test('Free redraws, regular rerolls, accepted swaps and one-time Discord catch-u
   for(const name of ['group','unpaid','balance','leaderboard','pay','countdown'])assert.ok(await cmd(name))
   await db.exec("update ipon.groups set starts=current_date-29, opens=null")
   assert.match(await cmd('draw'),/Week 5/)
+  await assert.rejects(panel('confirmdraw',undefined,5),/changed/)
+  await assert.rejects(panel('confirmreroll',undefined,5,999),/changed/)
+  assert.equal((await panel('swap')).tickets[0][0],5)
   await assert.rejects(cmd('draw'),/Already processed/)
   const [{n:x},{n:y}]=(await db.query("select n from generate_series(20,300,20) n where n not in (select amount from ipon.draws) limit 2")).rows
   await db.query("update ipon.draws set amount=$2 where uid=$1 and week=5",[a,x])
@@ -213,6 +228,17 @@ test('Free redraws, regular rerolls, accepted swaps and one-time Discord catch-u
   const complete=(await call(a,'state')).badges
   assert.deepEqual(complete.filter(([,earned])=>!earned),[])
   assert.ok((await badges()).some(p=>p.embeds[0].description.includes('IPON Champion')))
+  const events=async prefix=>(await db.query('select event_key from ipon.discord_events where event_key like $1',[prefix+'%'])).rows
+  assert.equal((await events('milestone:25000')).length,1)
+  await db.query('update ipon.draws set saved=now() where uid=$1 and week=5',[b])
+  assert.equal((await events('perfect-week:5')).length,1)
+  await db.exec(`update ipon.groups set opens=array(select now()+interval '30 minutes'+interval '7 days'*i from generate_series(0,52) i);
+    select ipon.draw_countdown();select ipon.draw_countdown();`)
+  assert.equal((await events('countdown:')).length,1)
+  await db.exec(`update ipon.groups set opens=null,starts=current_date-45;
+    update ipon.draws set saved=now()-interval '60 days' where saved is not null;
+    select ipon.monthly_mvp();select ipon.monthly_mvp();`)
+  assert.equal((await events('mvp:')).length,1)
 })
 
 test('Payment QR is scoped to the group and only admins can publish or remove it',async t=>{
@@ -344,7 +370,7 @@ test('Vietnam auto-approval credits new ticket receipts once and preserves pendi
   assert.equal((await submit(c,[1],5)).payments[0].status,'pending')
 })
 
-test('Discord accepts only fresh signed requests and declares nine commands',async()=>{
+test('Discord accepts only fresh signed requests and declares thirteen commands',async()=>{
   const {commands,verified}=await import('./discord.js')
   const {generateKeyPairSync,sign}=await import('node:crypto')
   const {privateKey,publicKey}=generateKeyPairSync('ed25519')
@@ -355,5 +381,5 @@ test('Discord accepts only fresh signed requests and declares nine commands',asy
   assert.ok(verified(raw,time,signature,key))
   assert.ok(!verified(Buffer.from('{}'),time,signature,key))
   assert.ok(!verified(raw,'1000000000',signature,key))
-  assert.equal(new Set(commands.map(c=>c.name)).size,9)
+  assert.equal(new Set(commands.map(c=>c.name)).size,13)
 })
